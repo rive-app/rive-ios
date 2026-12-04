@@ -16,7 +16,7 @@ class FileTests: XCTestCase {
         let mockFileLoader = MockFileLoader()
         let mockCommandServer = MockCommandServer()
         
-        let fileService = FileService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let fileService = FileService(dependencies: .init(commandQueue: mockCommandQueue))
         
         let dependencies = File.Dependencies(
             fileLoader: mockFileLoader,
@@ -46,8 +46,7 @@ class FileTests: XCTestCase {
                 commandServer: mockCommandServer,
                 renderContext: RiveUIRenderContext(
                     device: MetalDevice.shared.defaultDevice()!.value
-                ),
-                messagePumpDriver: mockCommandQueue
+                )
             )
         )
         let workerDependencies = Worker.Dependencies(workerService: workerService)
@@ -101,8 +100,7 @@ class FileTests: XCTestCase {
                 commandServer: MockCommandServer(),
                 renderContext: RiveUIRenderContext(
                     device: await MetalDevice.shared.defaultDevice()!.value
-                ),
-                messagePumpDriver: mockCommandQueue
+                )
             )
         )
         let worker = Worker(dependencies: .init(workerService: workerService))
@@ -374,7 +372,7 @@ class FileTests: XCTestCase {
     func test_createBlankViewModelInstanceForArtboard_resumesOnInstantiatedCallback() async throws {
         let (file, mockCommandQueue, _, _) = await File.mock(fileHandle: 123)
         let fileService = file.dependencies.fileService
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboard = Artboard(dependencies: .init(artboardService: artboardService), artboardHandle: 42)
 
         let expectation = expectation(description: "createBlankViewModelInstance called")
@@ -422,7 +420,7 @@ class FileTests: XCTestCase {
     func test_createDefaultViewModelInstanceForArtboard_resumesOnInstantiatedCallback() async throws {
         let (file, mockCommandQueue, _, _) = await File.mock(fileHandle: 123)
         let fileService = file.dependencies.fileService
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboard = Artboard(dependencies: .init(artboardService: artboardService), artboardHandle: 42)
 
         let expectation = expectation(description: "createDefaultViewModelInstance called")
@@ -470,7 +468,7 @@ class FileTests: XCTestCase {
     func test_createNamedViewModelInstanceForArtboard_resumesOnInstantiatedCallback() async throws {
         let (file, mockCommandQueue, _, _) = await File.mock(fileHandle: 123)
         let fileService = file.dependencies.fileService
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboard = Artboard(dependencies: .init(artboardService: artboardService), artboardHandle: 42)
 
         let expectation = expectation(description: "createViewModelInstanceNamedForArtboard called")
@@ -526,7 +524,7 @@ class FileTests: XCTestCase {
     func test_createBlankViewModelInstanceForArtboard_whenServerReportsError_throws() async throws {
         let (file, mockCommandQueue, _, _) = await File.mock(fileHandle: 123)
         let fileService = file.dependencies.fileService
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboard = Artboard(dependencies: .init(artboardService: artboardService), artboardHandle: 42)
 
         let expectation = expectation(description: "createBlankViewModelInstance called")
@@ -584,7 +582,7 @@ class FileTests: XCTestCase {
     func test_createDefaultViewModelInstanceForArtboard_whenServerReportsError_throws() async throws {
         let (file, mockCommandQueue, _, _) = await File.mock(fileHandle: 123)
         let fileService = file.dependencies.fileService
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboard = Artboard(dependencies: .init(artboardService: artboardService), artboardHandle: 42)
 
         let expectation = expectation(description: "createDefaultViewModelInstance called")
@@ -642,7 +640,7 @@ class FileTests: XCTestCase {
     func test_createNamedViewModelInstanceForArtboard_whenServerReportsError_throws() async throws {
         let (file, mockCommandQueue, _, _) = await File.mock(fileHandle: 123)
         let fileService = file.dependencies.fileService
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboard = Artboard(dependencies: .init(artboardService: artboardService), artboardHandle: 42)
 
         let expectation = expectation(description: "createViewModelInstanceNamedForArtboard called")
@@ -985,7 +983,7 @@ class FileTests: XCTestCase {
     @MainActor
     func test_loadFile_whenCancelled_throwsCancelledError() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let fileService = FileService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let fileService = FileService(dependencies: .init(commandQueue: mockCommandQueue))
 
         let testData = Data([0x52, 0x49, 0x56, 0x45])
 
@@ -1135,7 +1133,7 @@ class FileTests: XCTestCase {
     @MainActor
     func test_createDefaultViewModelInstance_whenCancelled_throwsCancelledError() async throws {
         let (file, mockCommandQueue, _, _) = await File.mock(fileHandle: 123)
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboard = Artboard(dependencies: .init(artboardService: artboardService), artboardHandle: 42)
 
         let enteredContinuation = expectation(description: "entered continuation")
@@ -1167,7 +1165,7 @@ class FileTests: XCTestCase {
     @MainActor
     func test_deleteFile_whenCancelled_throwsCancelledError() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let fileService = FileService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let fileService = FileService(dependencies: .init(commandQueue: mockCommandQueue))
 
         let enteredContinuation = expectation(description: "entered continuation")
         mockCommandQueue.stubDeleteFile { _, _ in
@@ -1256,7 +1254,7 @@ class FileTests: XCTestCase {
     func test_getDefaultViewModelInfo_withValidArtboard_returnsViewModelInfo() async throws {
         let (file, mockCommandQueue, _, _) = await File.mock(fileHandle: 123)
 
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboardDependencies = Artboard.Dependencies(
             artboardService: artboardService
         )
@@ -1287,7 +1285,7 @@ class FileTests: XCTestCase {
     func test_getDefaultViewModelInfo_passesCorrectArtboardAndFileHandles() async throws {
         let (file, mockCommandQueue, _, _) = await File.mock(fileHandle: 456)
 
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboardDependencies = Artboard.Dependencies(
             artboardService: artboardService
         )

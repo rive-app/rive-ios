@@ -15,7 +15,7 @@ class FontTests: XCTestCase {
     @MainActor
     func test_init_withValidData_succeeds() async throws {
         let commandQueue = MockCommandQueue()
-        let fontService = FontService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        let fontService = FontService(dependencies: .init(commandQueue: commandQueue))
         let dependencies = Font.Dependencies(fontService: fontService)
         
         let testData = Data([0x00, 0x01, 0x02, 0x03])
@@ -43,7 +43,7 @@ class FontTests: XCTestCase {
     @MainActor
     func test_init_withInvalidData_throwsError() async {
         let commandQueue = MockCommandQueue()
-        let fontService = FontService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        let fontService = FontService(dependencies: .init(commandQueue: commandQueue))
         let dependencies = Font.Dependencies(fontService: fontService)
 
         let testData = Data([0x00, 0x01, 0x02, 0x03])
@@ -89,7 +89,7 @@ class FontTests: XCTestCase {
     @MainActor
     func test_init_withUIFont_succeeds() async throws {
         let commandQueue = MockCommandQueue()
-        let fontService = FontService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        let fontService = FontService(dependencies: .init(commandQueue: commandQueue))
         let dependencies = Font.Dependencies(fontService: fontService)
         let expectedRequestID: UInt64 = 0
         let expectedHandle: UInt64 = 42
@@ -116,7 +116,7 @@ class FontTests: XCTestCase {
     @MainActor
     func test_init_withUIFont_whenDecodingFails_throwsError() async {
         let commandQueue = MockCommandQueue()
-        let fontService = FontService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        let fontService = FontService(dependencies: .init(commandQueue: commandQueue))
         let dependencies = Font.Dependencies(fontService: fontService)
         let errorMessage = "Failed to decode native font"
 
@@ -155,8 +155,7 @@ class FontTests: XCTestCase {
     func test_deleteFont_whenAlreadyCancelled_throwsFontErrorWithoutEnqueuing() async {
         let commandQueue = MockCommandQueue()
         let service = FontService(dependencies: .init(
-            commandQueue: commandQueue,
-            messageGate: CommandQueueMessageGate(driver: commandQueue)
+            commandQueue: commandQueue
         ))
         commandQueue.stubDeleteFont { handle in
             service.onFontDeleted(handle, requestID: commandQueue.deleteFontCalls.last!.requestID)
@@ -182,8 +181,7 @@ class FontTests: XCTestCase {
     func test_decodeFont_whenAlreadyCancelled_throwsFontErrorWithoutEnqueuing() async {
         let commandQueue = MockCommandQueue()
         let service = FontService(dependencies: .init(
-            commandQueue: commandQueue,
-            messageGate: CommandQueueMessageGate(driver: commandQueue)
+            commandQueue: commandQueue
         ))
         commandQueue.stubDecodeFont { _, listener, requestID in
             listener.onFontDecoded(42, requestID: requestID)
@@ -214,8 +212,7 @@ class FontTests: XCTestCase {
         for decodeFails in [false, true] {
             let commandQueue = MockCommandQueue()
             let fontService = FontService(dependencies: .init(
-                commandQueue: commandQueue,
-                messageGate: CommandQueueMessageGate(driver: commandQueue)
+                commandQueue: commandQueue
             ))
             let enteredContinuation = expectation(description: "decode enqueued")
             commandQueue.stubDecodeFont { _, _, _ in
@@ -269,8 +266,7 @@ class FontTests: XCTestCase {
         for decodeFails in [false, true] {
             let commandQueue = MockCommandQueue()
             let fontService = FontService(dependencies: .init(
-                commandQueue: commandQueue,
-                messageGate: CommandQueueMessageGate(driver: commandQueue)
+                commandQueue: commandQueue
             ))
             let enteredContinuation = expectation(description: "decode enqueued")
             commandQueue.stubDecodeUIFont { _, _, _ in
@@ -322,7 +318,7 @@ class FontTests: XCTestCase {
     @MainActor
     func test_deleteFont_whenCancelled_throwsCancelledError() async throws {
         let commandQueue = MockCommandQueue()
-        let fontService = FontService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        let fontService = FontService(dependencies: .init(commandQueue: commandQueue))
 
         let enteredContinuation = expectation(description: "entered continuation")
         commandQueue.stubDeleteFont { handle in
@@ -354,7 +350,7 @@ class FontTests: XCTestCase {
     @MainActor
     func test_deinit_callsDeleteFont() async throws {
         let commandQueue = MockCommandQueue()
-        let fontService = FontService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        let fontService = FontService(dependencies: .init(commandQueue: commandQueue))
         let dependencies = Font.Dependencies(fontService: fontService)
         
         let testData = Data([0x00, 0x01, 0x02, 0x03])
@@ -405,7 +401,7 @@ class FontTests: XCTestCase {
     @MainActor
     func test_decodeFont_whenNoHandleIsCreated_doesNotDeleteHandle() async {
         let commandQueue = MockCommandQueue()
-        var service: FontService? = FontService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        var service: FontService? = FontService(dependencies: .init(commandQueue: commandQueue))
         weak var releasedService = service
         commandQueue.stubDecodeFont { _, listener, requestID in
             listener.onFontError(0, requestID: requestID, message: "Allocation failed")

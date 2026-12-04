@@ -16,7 +16,7 @@ class SemanticsTests: XCTestCase {
     @MainActor
     func test_enableSemantics_forwardsToCommandQueue() {
         let mockCommandQueue = MockCommandQueue()
-        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue))
         let dependencies = StateMachine.Dependencies(stateMachineService: stateMachineService)
         let stateMachine = StateMachine(dependencies: dependencies, stateMachineHandle: 123)
 
@@ -29,7 +29,7 @@ class SemanticsTests: XCTestCase {
     @MainActor
     func test_fireSemanticAction_forwardsAllParameters() {
         let mockCommandQueue = MockCommandQueue()
-        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue))
         let dependencies = StateMachine.Dependencies(stateMachineService: stateMachineService)
         let stateMachine = StateMachine(dependencies: dependencies, stateMachineHandle: 123)
 
@@ -45,7 +45,7 @@ class SemanticsTests: XCTestCase {
     @MainActor
     func test_fireSemanticAction_forwardsEachActionType() {
         let mockCommandQueue = MockCommandQueue()
-        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue))
         let dependencies = StateMachine.Dependencies(stateMachineService: stateMachineService)
         let stateMachine = StateMachine(dependencies: dependencies, stateMachineHandle: 123)
 
@@ -62,7 +62,7 @@ class SemanticsTests: XCTestCase {
     @MainActor
     func test_requestSemanticFocus_forwardsAllParameters() {
         let mockCommandQueue = MockCommandQueue()
-        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue))
         let dependencies = StateMachine.Dependencies(stateMachineService: stateMachineService)
         let stateMachine = StateMachine(dependencies: dependencies, stateMachineHandle: 123)
 
@@ -79,7 +79,7 @@ class SemanticsTests: XCTestCase {
     @MainActor
     func test_semanticsDiffStream_emitsDiff_whenCallbackFires() async {
         let mockCommandQueue = MockCommandQueue()
-        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue))
         let dependencies = StateMachine.Dependencies(stateMachineService: stateMachineService)
         let stateMachine = StateMachine(dependencies: dependencies, stateMachineHandle: 123)
 
@@ -107,7 +107,7 @@ class SemanticsTests: XCTestCase {
     @MainActor
     func test_semanticsDiffStream_multipleSubscribers_allReceive() async {
         let mockCommandQueue = MockCommandQueue()
-        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue))
         let dependencies = StateMachine.Dependencies(stateMachineService: stateMachineService)
         let stateMachine = StateMachine(dependencies: dependencies, stateMachineHandle: 123)
 
@@ -142,7 +142,7 @@ class SemanticsTests: XCTestCase {
     @MainActor
     func test_semanticsDiffStream_onlyEmitsForMatchingHandle() async {
         let mockCommandQueue = MockCommandQueue()
-        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue))
         let dependencies = StateMachine.Dependencies(stateMachineService: stateMachineService)
         let stateMachineA = StateMachine(dependencies: dependencies, stateMachineHandle: 100)
 
@@ -168,7 +168,7 @@ class SemanticsTests: XCTestCase {
     @MainActor
     func test_semanticsDiffStream_cancellationCleansUp() async {
         let mockCommandQueue = MockCommandQueue()
-        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue))
         let dependencies = StateMachine.Dependencies(stateMachineService: stateMachineService)
         let stateMachine = StateMachine(dependencies: dependencies, stateMachineHandle: 123)
 
@@ -195,7 +195,7 @@ class SemanticsTests: XCTestCase {
     @MainActor
     func test_hasActiveListeners_includesSemanticsContinuations() async {
         let mockCommandQueue = MockCommandQueue()
-        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue))
         let dependencies = StateMachine.Dependencies(stateMachineService: stateMachineService)
         let stateMachine = StateMachine(dependencies: dependencies, stateMachineHandle: 123)
 

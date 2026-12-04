@@ -29,8 +29,7 @@ class ArtboardTests: XCTestCase {
     ) -> ViewModelInstance {
         let service = ViewModelInstanceService(
             dependencies: .init(
-                commandQueue: commandQueue,
-                messageGate: CommandQueueMessageGate(driver: commandQueue)
+                commandQueue: commandQueue
             )
         )
         return ViewModelInstance(
@@ -42,7 +41,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_equality_withSameArtboardHandle_returnsTrue() {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
 
         let dependencies = Artboard.Dependencies(
             artboardService: artboardService
@@ -57,7 +56,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_equality_withDifferentArtboardHandles_returnsFalse() {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
 
         let dependencies = Artboard.Dependencies(
             artboardService: artboardService
@@ -73,7 +72,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_getStateMachineNames_withValidArtboardHandle_returnsStateMachineNames() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
 
         let dependencies = Artboard.Dependencies(
             artboardService: artboardService
@@ -98,7 +97,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_getStateMachineNames_withEmptyStateMachineList_returnsEmptyArray() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
 
         let dependencies = Artboard.Dependencies(
             artboardService: artboardService
@@ -123,7 +122,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_getStateMachineNames_passesCorrectArtboardHandle() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
 
         let dependencies = Artboard.Dependencies(
             artboardService: artboardService
@@ -148,7 +147,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_getDefaultViewModelInfo_withValidArtboardAndFile_returnsViewModelInfo() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
 
         let dependencies = Artboard.Dependencies(
             artboardService: artboardService
@@ -183,7 +182,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_getDefaultViewModelInfo_passesCorrectArtboardAndFileHandles() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
 
         let dependencies = Artboard.Dependencies(
             artboardService: artboardService
@@ -211,7 +210,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_createDefaultStateMachine_resumesOnInstantiatedCallback() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
 
         let dependencies = Artboard.Dependencies(
             artboardService: artboardService
@@ -242,7 +241,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_createStateMachineNamed_resumesOnInstantiatedCallback() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
 
         let dependencies = Artboard.Dependencies(
             artboardService: artboardService
@@ -274,7 +273,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_createStateMachine_preservesOriginalFunctionType() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboard = Artboard(dependencies: .init(artboardService: artboardService), artboardHandle: 123)
 
         mockCommandQueue.stubCreateStateMachineNamed { _, artboardHandle, _, requestID in
@@ -294,8 +293,7 @@ class ArtboardTests: XCTestCase {
         let mockCommandQueue = MockCommandQueue()
         let artboardService = ArtboardService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
         let artboard = Artboard(
@@ -342,8 +340,7 @@ class ArtboardTests: XCTestCase {
         let mockCommandQueue = MockCommandQueue()
         let artboardService = ArtboardService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
         let artboard = Artboard(
@@ -378,7 +375,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_createDefaultStateMachine_whenServerReportsError_throws() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
 
         let dependencies = Artboard.Dependencies(
             artboardService: artboardService
@@ -408,7 +405,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_createStateMachineNamed_whenServerReportsError_throws() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
 
         let dependencies = Artboard.Dependencies(
             artboardService: artboardService
@@ -440,7 +437,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_getStateMachineNames_whenCancelled_throwsCancelledError() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboard = Artboard(dependencies: .init(artboardService: artboardService), artboardHandle: 1)
 
         let enteredContinuation = expectation(description: "entered continuation")
@@ -471,7 +468,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_getDefaultViewModelInfo_whenCancelled_throwsCancelledError() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboard = Artboard(dependencies: .init(artboardService: artboardService), artboardHandle: 1)
         let (file, _, _, _) = await File.mock(fileHandle: 123)
 
@@ -503,7 +500,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_createDefaultStateMachine_whenCancelled_throwsCancelledError() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboard = Artboard(dependencies: .init(artboardService: artboardService), artboardHandle: 123)
 
         let enteredContinuation = expectation(description: "entered continuation")
@@ -535,7 +532,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_deleteArtboard_whenCancelled_throwsCancelledError() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
 
         let enteredContinuation = expectation(description: "entered continuation")
         mockCommandQueue.stubDeleteArtboard { _, _ in
@@ -567,7 +564,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_artboard_onDeinit_callsDelete() {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
 
         let dependencies = Artboard.Dependencies(
             artboardService: artboardService
@@ -604,7 +601,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_setSize_withDefaultScale_callsSetArtboardSize() {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
 
         let dependencies = Artboard.Dependencies(
             artboardService: artboardService
@@ -625,7 +622,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_setSize_withCustomScale_callsSetArtboardSize() {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
 
         let dependencies = Artboard.Dependencies(
             artboardService: artboardService
@@ -649,7 +646,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_size_withValidArtboardHandle_returnsSize() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboard = Artboard(dependencies: .init(artboardService: artboardService), artboardHandle: 1)
 
         let expectation = expectation(description: "artboard size received")
@@ -668,7 +665,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_size_passesCorrectArtboardHandle() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboard = Artboard(dependencies: .init(artboardService: artboardService), artboardHandle: 42)
 
         let expectation = expectation(description: "artboard size received")
@@ -687,7 +684,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_size_whenServerReportsError_throwsInvalidArtboard() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboard = Artboard(dependencies: .init(artboardService: artboardService), artboardHandle: 123)
 
         let expectation = expectation(description: "artboard size error")
@@ -711,7 +708,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_size_whenCancelled_throwsCancelledError() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboard = Artboard(dependencies: .init(artboardService: artboardService), artboardHandle: 1)
 
         let enteredContinuation = expectation(description: "entered continuation")
@@ -742,7 +739,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_resetSize_callsResetArtboardSize() {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
 
         let dependencies = Artboard.Dependencies(
             artboardService: artboardService
@@ -761,7 +758,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_setVolume_callsSetArtboardVolume() {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let dependencies = Artboard.Dependencies(artboardService: artboardService)
         let artboard = Artboard(dependencies: dependencies, artboardHandle: 42)
 
@@ -775,7 +772,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_volume_returnsVolumeFromCallback() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let dependencies = Artboard.Dependencies(artboardService: artboardService)
         let artboard = Artboard(dependencies: dependencies, artboardHandle: 1)
 
@@ -794,7 +791,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_volume_passesCorrectArtboardHandle() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let dependencies = Artboard.Dependencies(artboardService: artboardService)
         let artboard = Artboard(dependencies: dependencies, artboardHandle: 42)
 
@@ -815,7 +812,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_volume_whenCancelled_throwsCancelledError() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboard = Artboard(dependencies: .init(artboardService: artboardService), artboardHandle: 1)
 
         let enteredContinuation = expectation(description: "entered continuation")
@@ -845,7 +842,7 @@ class ArtboardTests: XCTestCase {
     @MainActor
     func test_createStateMachine_withUnknownGlobal_doesNotApplyBindings() async throws {
         let commandQueue = MockCommandQueue()
-        let service = ArtboardService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        let service = ArtboardService(dependencies: .init(commandQueue: commandQueue))
         let artboard = Artboard(dependencies: .init(artboardService: service), artboardHandle: 123)
         let main = makeViewModelInstance(handle: 1, commandQueue: commandQueue)
         commandQueue.stubCreateDefaultStateMachine { handle, _, requestID in

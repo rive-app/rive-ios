@@ -74,7 +74,9 @@ final class RiveController {
     private var settledStreamTask: Task<Void, Never>?
     private var dirtyStreamTasks: [ViewModelInstance.ViewModelInstanceHandle: Task<Void, Never>] = [:]
     private let inputHandler: InputHandler
-    private let messageGate: CommandQueueMessageGate
+    /// The worker's command queue, drained once per frame so listeners run
+    /// before the frame advances even when the main queue is busy.
+    private let commandQueue: CommandQueueProtocol
     private weak var delegate: RiveControllerDelegate?
     private var lastTimestamp: TimeInterval?
     private var hasProcessedFirstDraw = false
@@ -118,12 +120,9 @@ final class RiveController {
         RiveLog.debug(tag: .view, "[RiveUIView] Initializing controller")
         self.rive = rive
         self.delegate = delegate
-        self.messageGate = rive.file.worker.dependencies.workerService.messageGate
-        self.inputHandler = InputHandler(
-            dependencies: .init(
-                commandQueue: rive.file.worker.dependencies.workerService.dependencies.commandQueue
-            )
-        )
+        let commandQueue = rive.file.worker.dependencies.workerService.dependencies.commandQueue
+        self.commandQueue = commandQueue
+        self.inputHandler = InputHandler(dependencies: .init(commandQueue: commandQueue))
         self.focusController = FocusController(
             dependencies: .init(
                 stateMachine: rive.stateMachine,
@@ -156,12 +155,9 @@ final class RiveController {
         RiveLog.debug(tag: .view, "[RiveUIView] Initializing controller")
         self.rive = rive
         self.delegate = delegate
-        self.messageGate = rive.file.worker.dependencies.workerService.messageGate
-        self.inputHandler = InputHandler(
-            dependencies: .init(
-                commandQueue: rive.file.worker.dependencies.workerService.dependencies.commandQueue
-            )
-        )
+        let commandQueue = rive.file.worker.dependencies.workerService.dependencies.commandQueue
+        self.commandQueue = commandQueue
+        self.inputHandler = InputHandler(dependencies: .init(commandQueue: commandQueue))
         self.focusController = FocusController(
             dependencies: .init(
                 stateMachine: rive.stateMachine,
@@ -301,7 +297,11 @@ final class RiveController {
         #endif
 
         resolvePendingEvents()
-        messageGate.processMessagesForFrame()
+        // The queue delivers messages on its own, but only when the main queue
+        // gets to it. Draining here runs any pending listeners before this
+        // advance. Listeners hop to the main actor, so their effects land
+        // after it.
+        commandQueue.processMessages()
 
         let shouldAdvancePlayback = hasProcessedFirstDraw == false || isSettled == false
         if shouldAdvancePlayback || needsLayoutUpdate {

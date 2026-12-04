@@ -12,7 +12,6 @@
 #import <Foundation/Foundation.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <RiveRuntime/RiveEnums.h>
-#import <RiveRuntime/_RiveCommandQueueMessagePumpDriver.h>
 
 #if !TARGET_OS_OSX || RIVE_MAC_CATALYST
 #import <UIKit/UIFont.h>
@@ -260,6 +259,17 @@ NS_SWIFT_NAME(CommandQueueProtocol)
 
 /**
  * Disconnects from the command server.
+ *
+ * No delivery starts after this returns: messages the server posted but the
+ * queue has not yet delivered are discarded, and requests still awaiting a
+ * reply never complete. When a listener calls this from inside a delivery,
+ * the remaining messages of that delivery still reach their listeners.
+ *
+ * A queue is single-use. Once disconnected it delivers nothing further, even
+ * if a command server is asked to serve it again, and it ignores every later
+ * request: nothing is queued, calls that return a handle return 0, and the
+ * synchronized calls return immediately without a result. Calling this again
+ * has no effect.
  */
 - (void)disconnect;
 
@@ -1720,7 +1730,14 @@ NS_SWIFT_NAME(CommandQueueProtocol)
 - (void)removeGlobalAudioAsset:(NSString*)name requestID:(uint64_t)requestID;
 
 /**
- * Synchronously drains all pending messages from the command queue.
+ * Synchronously delivers every message the command server has posted.
+ *
+ * The queue calls this itself whenever the server signals that messages are
+ * available, so callers do not need to poll. Views also call it once per
+ * frame, so listeners run before that frame advances even if the queue's own
+ * wake-up has not reached the front of a busy main queue yet. Work a listener
+ * hands to the main actor still runs after the drain. Does nothing after
+ * disconnect.
  *
  * Call from the Swift main actor or Objective-C main thread.
  */
@@ -1737,7 +1754,7 @@ NS_SWIFT_NAME(CommandQueueProtocol)
  * lifecycle and execution of Rive commands.
  *
  * This class owns a C++ command queue and exposes its submission and message-
- * pumping API on the Swift main actor (or Objective-C main thread). A
+ * delivery API on the Swift main actor (or Objective-C main thread). A
  * RiveCommandServer processes the submitted commands asynchronously on a
  * background thread.
  *
@@ -1749,8 +1766,7 @@ NS_SWIFT_NAME(CommandQueueProtocol)
  */
 NS_SWIFT_UI_ACTOR
 NS_SWIFT_NAME(CommandQueue)
-@interface RiveCommandQueue
-    : NSObject <RiveCommandQueueProtocol, _RiveCommandQueueMessagePumpDriver>
+@interface RiveCommandQueue : NSObject <RiveCommandQueueProtocol>
 
 @end
 

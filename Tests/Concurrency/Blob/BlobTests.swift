@@ -13,7 +13,7 @@ class BlobTests: XCTestCase {
     @MainActor
     func test_init_withValidData_succeeds() async throws {
         let commandQueue = MockCommandQueue()
-        let blobService = BlobService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        let blobService = BlobService(dependencies: .init(commandQueue: commandQueue))
         let dependencies = Blob.Dependencies(blobService: blobService)
 
         let testData = Data([0x00, 0x01, 0x02, 0x03])
@@ -41,7 +41,7 @@ class BlobTests: XCTestCase {
     @MainActor
     func test_init_whenCommandQueueReportsError_throwsError() async {
         let commandQueue = MockCommandQueue()
-        let blobService = BlobService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        let blobService = BlobService(dependencies: .init(commandQueue: commandQueue))
         let dependencies = Blob.Dependencies(blobService: blobService)
 
         let testData = Data([0x00, 0x01, 0x02, 0x03])
@@ -90,8 +90,7 @@ class BlobTests: XCTestCase {
     func test_decodeBlob_whenAlreadyCancelled_throwsBlobErrorWithoutEnqueuing() async {
         let commandQueue = MockCommandQueue()
         let service = BlobService(dependencies: .init(
-            commandQueue: commandQueue,
-            messageGate: CommandQueueMessageGate(driver: commandQueue)
+            commandQueue: commandQueue
         ))
         commandQueue.stubDecodeBlob { _, listener, requestID in
             listener.onBlobDecoded(42, requestID: requestID)
@@ -119,8 +118,7 @@ class BlobTests: XCTestCase {
     func test_deleteBlob_whenAlreadyCancelled_throwsBlobErrorWithoutEnqueuing() async {
         let commandQueue = MockCommandQueue()
         let service = BlobService(dependencies: .init(
-            commandQueue: commandQueue,
-            messageGate: CommandQueueMessageGate(driver: commandQueue)
+            commandQueue: commandQueue
         ))
         commandQueue.stubDeleteBlob { handle in
             service.onBlobDeleted(handle, requestID: commandQueue.deleteBlobCalls.last!.requestID)
@@ -147,8 +145,7 @@ class BlobTests: XCTestCase {
         for decodeFails in [false, true] {
             let commandQueue = MockCommandQueue()
             let blobService = BlobService(dependencies: .init(
-                commandQueue: commandQueue,
-                messageGate: CommandQueueMessageGate(driver: commandQueue)
+                commandQueue: commandQueue
             ))
             let enteredContinuation = expectation(description: "decode enqueued")
             commandQueue.stubDecodeBlob { _, _, _ in
@@ -200,7 +197,7 @@ class BlobTests: XCTestCase {
     @MainActor
     func test_deleteBlob_whenCancelled_throwsCancelledError() async throws {
         let commandQueue = MockCommandQueue()
-        let blobService = BlobService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        let blobService = BlobService(dependencies: .init(commandQueue: commandQueue))
 
         let enteredContinuation = expectation(description: "entered continuation")
         commandQueue.stubDeleteBlob { handle in
@@ -232,7 +229,7 @@ class BlobTests: XCTestCase {
     @MainActor
     func test_deinit_callsDeleteBlob() async throws {
         let commandQueue = MockCommandQueue()
-        let blobService = BlobService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        let blobService = BlobService(dependencies: .init(commandQueue: commandQueue))
         let dependencies = Blob.Dependencies(blobService: blobService)
 
         let testData = Data([0x00, 0x01, 0x02, 0x03])
@@ -300,7 +297,7 @@ class BlobTests: XCTestCase {
     @MainActor
     func test_decodeBlob_whenNoHandleIsCreated_doesNotDeleteHandle() async {
         let commandQueue = MockCommandQueue()
-        var service: BlobService? = BlobService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        var service: BlobService? = BlobService(dependencies: .init(commandQueue: commandQueue))
         weak var releasedService = service
         commandQueue.stubDecodeBlob { _, listener, requestID in
             listener.onBlobError(0, requestID: requestID, message: "Allocation failed")

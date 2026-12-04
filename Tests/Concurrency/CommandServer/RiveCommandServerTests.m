@@ -8,12 +8,9 @@
 #import <XCTest/XCTest.h>
 #import <RiveRuntime/RiveCommandQueue.h>
 #import <RiveRuntime/RiveCommandServer.h>
-
-@interface RiveCommandServer (Testing)
-
-- (BOOL)connectIfNeeded;
-
-@end
+#import "_RiveCommandServer_Private.h"
+#import "RiveCommandServer+ExitExpectation.h"
+#import "../Renderer/RecordingRenderContext.h"
 
 @interface RiveCommandServerTests : XCTestCase
 
@@ -21,7 +18,7 @@
 
 @implementation RiveCommandServerTests
 
-- (void)testConnectIfNeededAllowsOneConcurrentCaller
+- (void)testReserveProcessingLoopAllowsOneConcurrentCaller
 {
   RiveCommandQueue* commandQueue = [[RiveCommandQueue alloc] init];
   NSObject* renderContext = [[NSObject alloc] init];
@@ -41,7 +38,7 @@
   {
     dispatch_group_async(group, queue, ^{
       dispatch_semaphore_wait(startGate, DISPATCH_TIME_FOREVER);
-      if ([commandServer connectIfNeeded])
+      if ([commandServer _reserveProcessingLoop])
       {
         @synchronized(countLock)
         {
@@ -62,5 +59,31 @@
       0);
   XCTAssertEqual(connectionCount, 1);
 }
+
+#if defined(RIVE_CANVAS) && defined(RIVE_ORE)
+
+/**
+ * A disconnected command queue delivers no further messages, so a server
+ * must refuse to serve it again.
+ */
+- (void)testReserveProcessingLoopRefusesAfterTheLoopHasExited
+{
+  id<MTLDevice> device = MTLCreateSystemDefaultDevice();
+  XCTAssertNotNil(device);
+  RiveCommandQueue* commandQueue = [[RiveCommandQueue alloc] init];
+  RiveCommandServer* commandServer = [RiveCommandServer
+      serverOnSerialQueueWithCommandQueue:commandQueue
+                            renderContext:[[RecordingRenderContext alloc]
+                                              initWithDevice:device]];
+  XCTestExpectation*
+      serverExited = [commandServer serveUntilDisconnectExpectingExit];
+
+  [commandQueue disconnect];
+  [self waitForExpectations:@[ serverExited ] timeout:1];
+
+  XCTAssertFalse([commandServer _reserveProcessingLoop]);
+}
+
+#endif
 
 @end

@@ -37,8 +37,7 @@ class StateMachineTests: XCTestCase {
     ) -> (stateMachine: StateMachine, service: StateMachineService) {
         let service = StateMachineService(
             dependencies: .init(
-                commandQueue: commandQueue,
-                messageGate: CommandQueueMessageGate(driver: commandQueue)
+                commandQueue: commandQueue
             )
         )
         return (
@@ -57,8 +56,7 @@ class StateMachineTests: XCTestCase {
     ) -> ViewModelInstance {
         let service = ViewModelInstanceService(
             dependencies: .init(
-                commandQueue: commandQueue,
-                messageGate: CommandQueueMessageGate(driver: commandQueue)
+                commandQueue: commandQueue
             )
         )
         return ViewModelInstance(
@@ -70,7 +68,7 @@ class StateMachineTests: XCTestCase {
     @MainActor
     func test_advance_callsServiceWithCorrectParameters() {
         let mockCommandQueue = MockCommandQueue()
-        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue))
 
         let dependencies = StateMachine.Dependencies(
             stateMachineService: stateMachineService
@@ -121,8 +119,7 @@ class StateMachineTests: XCTestCase {
         let mockCommandQueue = MockCommandQueue()
         let stateMachineService = StateMachineService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
 
@@ -139,14 +136,12 @@ class StateMachineTests: XCTestCase {
         let mockCommandQueue = MockCommandQueue()
         let stateMachineService = StateMachineService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
         let observer = ViewModelInstanceService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
 
@@ -176,14 +171,12 @@ class StateMachineTests: XCTestCase {
         let mockCommandQueue = MockCommandQueue()
         let stateMachineService = StateMachineService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
         let observer = ViewModelInstanceService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
 
@@ -220,8 +213,7 @@ class StateMachineTests: XCTestCase {
         let mockCommandQueue = MockCommandQueue()
         let stateMachineService = StateMachineService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
 
@@ -243,14 +235,12 @@ class StateMachineTests: XCTestCase {
         let mockCommandQueue = MockCommandQueue()
         let stateMachineService = StateMachineService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
         let observer = ViewModelInstanceService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
 
@@ -282,14 +272,12 @@ class StateMachineTests: XCTestCase {
         let mockCommandQueue = MockCommandQueue()
         let stateMachineService = StateMachineService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
         let observer = ViewModelInstanceService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
 
@@ -324,8 +312,7 @@ class StateMachineTests: XCTestCase {
         let mockCommandQueue = MockCommandQueue()
         let stateMachineService = StateMachineService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
         let logger = StateMachineErrorLogger()
@@ -355,8 +342,7 @@ class StateMachineTests: XCTestCase {
         let mockCommandQueue = MockCommandQueue()
         let stateMachineService = StateMachineService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
 
@@ -372,8 +358,7 @@ class StateMachineTests: XCTestCase {
         let mockCommandQueue = MockCommandQueue()
         let stateMachineService = StateMachineService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
         let stateMachine = StateMachine(
@@ -397,8 +382,7 @@ class StateMachineTests: XCTestCase {
         let mockCommandQueue = MockCommandQueue()
         let stateMachineService = StateMachineService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
         let stateMachine = StateMachine(
@@ -437,8 +421,7 @@ class StateMachineTests: XCTestCase {
         let mockCommandQueue = MockCommandQueue()
         let stateMachineService = StateMachineService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
         mockCommandQueue.stubRequestFocusState { handle, requestID in
@@ -467,8 +450,7 @@ class StateMachineTests: XCTestCase {
         let mockCommandQueue = MockCommandQueue()
         let stateMachineService = StateMachineService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
         mockCommandQueue.stubRequestHasFocusNodes { handle, requestID in
@@ -496,8 +478,7 @@ class StateMachineTests: XCTestCase {
         let mockCommandQueue = MockCommandQueue()
         let stateMachineService = StateMachineService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
         mockCommandQueue.stubDeleteStateMachine { handle in
@@ -529,8 +510,7 @@ class StateMachineTests: XCTestCase {
     func test_keyInputSynchronized_forwardsArgumentsAndHandledResult() {
         let commandQueue = MockCommandQueue()
         let service = StateMachineService(dependencies: .init(
-            commandQueue: commandQueue,
-            messageGate: CommandQueueMessageGate(driver: commandQueue)
+            commandQueue: commandQueue
         ))
         let machine = StateMachine(dependencies: .init(stateMachineService: service), stateMachineHandle: 123)
         commandQueue.stubKeyInputSynchronized { $0.key == .enter }
@@ -550,8 +530,7 @@ class StateMachineTests: XCTestCase {
     func test_focusInDirectionSynchronized_forwardsEachDirectionAndMovementResult() {
         let commandQueue = MockCommandQueue()
         let service = StateMachineService(dependencies: .init(
-            commandQueue: commandQueue,
-            messageGate: CommandQueueMessageGate(driver: commandQueue)
+            commandQueue: commandQueue
         ))
         let machine = StateMachine(dependencies: .init(stateMachineService: service), stateMachineHandle: 456)
         let directions: [StateMachine.FocusDirection] = [.left, .right, .up, .down]
@@ -572,8 +551,7 @@ class StateMachineTests: XCTestCase {
         let mockCommandQueue = MockCommandQueue()
         let stateMachineService = StateMachineService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
         let stateMachine = StateMachine(
@@ -597,8 +575,7 @@ class StateMachineTests: XCTestCase {
         let mockCommandQueue = MockCommandQueue()
         let stateMachineService = StateMachineService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
         let stateMachine = StateMachine(
@@ -622,8 +599,7 @@ class StateMachineTests: XCTestCase {
         let mockCommandQueue = MockCommandQueue()
         let stateMachineService = StateMachineService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
         let stateMachine = StateMachine(
@@ -640,7 +616,7 @@ class StateMachineTests: XCTestCase {
     @MainActor
     func test_stateMachine_onDeinit_callsDelete() {
         let mockCommandQueue = MockCommandQueue()
-        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue))
 
         let dependencies = StateMachine.Dependencies(
             stateMachineService: stateMachineService
@@ -683,7 +659,7 @@ class StateMachineTests: XCTestCase {
     @MainActor
     func test_deleteStateMachine_whenCancelled_throwsCancelledError() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue))
 
         let enteredContinuation = expectation(description: "entered continuation")
         mockCommandQueue.stubDeleteStateMachine { handle in
@@ -715,8 +691,7 @@ class StateMachineTests: XCTestCase {
         let mockCommandQueue = MockCommandQueue()
         let stateMachineService = StateMachineService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
 
@@ -750,7 +725,7 @@ class StateMachineTests: XCTestCase {
     @MainActor
     func test_settledStream_emitsVoid_whenStateMachineSettles() async {
         let mockCommandQueue = MockCommandQueue()
-        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue))
         let dependencies = StateMachine.Dependencies(stateMachineService: stateMachineService)
         let stateMachine = StateMachine(dependencies: dependencies, stateMachineHandle: 123)
 
@@ -773,7 +748,7 @@ class StateMachineTests: XCTestCase {
     @MainActor
     func test_settledStream_withMultipleSubscribers_emitsToAll() async {
         let mockCommandQueue = MockCommandQueue()
-        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue))
         let dependencies = StateMachine.Dependencies(stateMachineService: stateMachineService)
         let stateMachine = StateMachine(dependencies: dependencies, stateMachineHandle: 123)
 

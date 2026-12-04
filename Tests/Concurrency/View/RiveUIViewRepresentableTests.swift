@@ -550,17 +550,16 @@ final class RiveUIViewRepresentableTests: XCTestCase {
     @MainActor
     private func makeHostedRive(handle: UInt64) async throws -> Rive {
         let (file, commandQueue, _, _) = await File.mock(fileHandle: handle)
-        let messageGate = CommandQueueMessageGate(driver: commandQueue)
         let artboard = Artboard(
             dependencies: .init(artboardService: ArtboardService(dependencies: .init(
-                commandQueue: commandQueue, messageGate: messageGate
+                commandQueue: commandQueue
             ))),
             artboardHandle: handle,
             sourceFile: file
         )
         let stateMachine = StateMachine(
             dependencies: .init(stateMachineService: StateMachineService(dependencies: .init(
-                commandQueue: commandQueue, messageGate: messageGate
+                commandQueue: commandQueue
             ))),
             stateMachineHandle: handle,
             sourceArtboard: artboard

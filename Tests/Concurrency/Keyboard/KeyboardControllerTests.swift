@@ -106,8 +106,7 @@ private final class KeyboardControllerFixture {
 
     init() {
         let service = StateMachineService(dependencies: .init(
-            commandQueue: commandQueue,
-            messageGate: CommandQueueMessageGate(driver: commandQueue)
+            commandQueue: commandQueue
         ))
         let stateMachine = StateMachine(
             dependencies: .init(stateMachineService: service), stateMachineHandle: 123

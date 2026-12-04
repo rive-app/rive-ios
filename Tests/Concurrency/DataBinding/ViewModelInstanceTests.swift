@@ -19,7 +19,7 @@ class ViewModelInstanceTests: XCTestCase {
         handle: ViewModelInstance.ViewModelInstanceHandle = 99,
         captureObserver: ((ViewModelInstanceListener?) -> Void)? = nil
     ) -> ViewModelInstance {
-        let viewModelInstanceService = ViewModelInstanceService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let viewModelInstanceService = ViewModelInstanceService(dependencies: .init(commandQueue: mockCommandQueue))
         mockCommandQueue.setObserver(viewModelInstanceService, for: handle)
         captureObserver?(viewModelInstanceService)
         return ViewModelInstance(
@@ -40,7 +40,7 @@ class ViewModelInstanceTests: XCTestCase {
     func test_deinit_deletesViewModelInstanceAndThenDeletesListener() async {
         let mockCommandQueue = MockCommandQueue()
         let viewModelInstanceService = ViewModelInstanceService(
-            dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue))
+            dependencies: .init(commandQueue: mockCommandQueue)
         )
         let dependencies = ViewModelInstance.Dependencies(
             viewModelInstanceService: viewModelInstanceService
@@ -624,17 +624,8 @@ class ViewModelInstanceTests: XCTestCase {
                 XCTFail("Unexpected error: \(error)")
             }
         }
-        let drain = Task {
-            while !Task.isCancelled {
-                worker.dependencies.workerService.messageGate.processMessagesForFrame()
-                try? await Task.sleep(nanoseconds: 1_000_000)
-            }
-        }
-        defer {
-            collector.cancel()
-            drain.cancel()
-        }
-        await fulfillment(of: [acknowledgement], timeout: 2)
+        defer { collector.cancel() }
+        await fulfillment(of: [acknowledgement], timeout: 1)
     }
 
     // MARK: - Bool
@@ -1057,7 +1048,7 @@ class ViewModelInstanceTests: XCTestCase {
     @MainActor
     func test_setValue_withImageProperty_sendsCorrectValuesToCommandQueue() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let imageService = ImageService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let imageService = ImageService(dependencies: .init(commandQueue: mockCommandQueue))
         let renderImageDependencies = Image.Dependencies(imageService: imageService)
         
         let testData = Data([0x89, 0x50, 0x4E, 0x47])
@@ -1104,12 +1095,11 @@ class ViewModelInstanceTests: XCTestCase {
     @MainActor
     func test_setValue_withImageProperty_retainsImageAfterExternalReferenceIsDropped() async {
         let mockCommandQueue = MockCommandQueue()
-        let messageGate = CommandQueueMessageGate(driver: mockCommandQueue)
         let viewModelInstanceService = ViewModelInstanceService(
-            dependencies: .init(commandQueue: mockCommandQueue, messageGate: messageGate)
+            dependencies: .init(commandQueue: mockCommandQueue)
         )
         let imageService = ImageService(
-            dependencies: .init(commandQueue: mockCommandQueue, messageGate: messageGate)
+            dependencies: .init(commandQueue: mockCommandQueue)
         )
 
         let deleteVMExpectation = expectation(description: "deleteViewModelInstance called")
@@ -1167,12 +1157,11 @@ class ViewModelInstanceTests: XCTestCase {
     @MainActor
     func test_setValue_withImageProperty_replacingImage_releasesPrevious() async {
         let mockCommandQueue = MockCommandQueue()
-        let messageGate = CommandQueueMessageGate(driver: mockCommandQueue)
         let viewModelInstanceService = ViewModelInstanceService(
-            dependencies: .init(commandQueue: mockCommandQueue, messageGate: messageGate)
+            dependencies: .init(commandQueue: mockCommandQueue)
         )
         let imageService = ImageService(
-            dependencies: .init(commandQueue: mockCommandQueue, messageGate: messageGate)
+            dependencies: .init(commandQueue: mockCommandQueue)
         )
 
         let deleteVMExpectation = expectation(description: "deleteViewModelInstance called")
@@ -1246,8 +1235,7 @@ class ViewModelInstanceTests: XCTestCase {
         let mockCommandQueue = MockCommandQueue()
         let fontService = FontService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
         let font = Font(
@@ -1274,12 +1262,11 @@ class ViewModelInstanceTests: XCTestCase {
     @MainActor
     func test_setValue_withFontProperty_retainsFontAfterExternalReferenceIsDropped() async {
         let mockCommandQueue = MockCommandQueue()
-        let messageGate = CommandQueueMessageGate(driver: mockCommandQueue)
         let viewModelInstanceService = ViewModelInstanceService(
-            dependencies: .init(commandQueue: mockCommandQueue, messageGate: messageGate)
+            dependencies: .init(commandQueue: mockCommandQueue)
         )
         let fontService = FontService(
-            dependencies: .init(commandQueue: mockCommandQueue, messageGate: messageGate)
+            dependencies: .init(commandQueue: mockCommandQueue)
         )
 
         let deleteVMExpectation = expectation(description: "deleteViewModelInstance called")
@@ -1330,12 +1317,11 @@ class ViewModelInstanceTests: XCTestCase {
     @MainActor
     func test_setValue_withFontProperty_replacingFont_releasesPrevious() async {
         let mockCommandQueue = MockCommandQueue()
-        let messageGate = CommandQueueMessageGate(driver: mockCommandQueue)
         let viewModelInstanceService = ViewModelInstanceService(
-            dependencies: .init(commandQueue: mockCommandQueue, messageGate: messageGate)
+            dependencies: .init(commandQueue: mockCommandQueue)
         )
         let fontService = FontService(
-            dependencies: .init(commandQueue: mockCommandQueue, messageGate: messageGate)
+            dependencies: .init(commandQueue: mockCommandQueue)
         )
 
         let deleteVMExpectation = expectation(description: "deleteViewModelInstance called")
@@ -1412,8 +1398,7 @@ class ViewModelInstanceTests: XCTestCase {
         let mockCommandQueue = MockCommandQueue()
         let blobService = BlobService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
         let blob = Blob(
@@ -1441,7 +1426,7 @@ class ViewModelInstanceTests: XCTestCase {
     func test_setValue_withBlobProperty_clearingReleasesBlob() async {
         let queue = MockCommandQueue()
         let service = BlobService(dependencies: .init(
-            commandQueue: queue, messageGate: CommandQueueMessageGate(driver: queue)
+            commandQueue: queue
         ))
         let instance = makeViewModelInstance(mockCommandQueue: queue)
         let property = BlobProperty(path: "nested/blob")
@@ -1471,12 +1456,11 @@ class ViewModelInstanceTests: XCTestCase {
     @MainActor
     func test_setValue_withBlobProperty_retainsBlobAfterExternalReferenceIsDropped() async {
         let mockCommandQueue = MockCommandQueue()
-        let messageGate = CommandQueueMessageGate(driver: mockCommandQueue)
         let viewModelInstanceService = ViewModelInstanceService(
-            dependencies: .init(commandQueue: mockCommandQueue, messageGate: messageGate)
+            dependencies: .init(commandQueue: mockCommandQueue)
         )
         let blobService = BlobService(
-            dependencies: .init(commandQueue: mockCommandQueue, messageGate: messageGate)
+            dependencies: .init(commandQueue: mockCommandQueue)
         )
 
         let deleteVMExpectation = expectation(description: "deleteViewModelInstance called")
@@ -1528,12 +1512,11 @@ class ViewModelInstanceTests: XCTestCase {
     @MainActor
     func test_setValue_withBlobProperty_replacingBlob_releasesPrevious() async {
         let mockCommandQueue = MockCommandQueue()
-        let messageGate = CommandQueueMessageGate(driver: mockCommandQueue)
         let viewModelInstanceService = ViewModelInstanceService(
-            dependencies: .init(commandQueue: mockCommandQueue, messageGate: messageGate)
+            dependencies: .init(commandQueue: mockCommandQueue)
         )
         let blobService = BlobService(
-            dependencies: .init(commandQueue: mockCommandQueue, messageGate: messageGate)
+            dependencies: .init(commandQueue: mockCommandQueue)
         )
 
         let deleteVMExpectation = expectation(description: "deleteViewModelInstance called")
@@ -1615,8 +1598,7 @@ class ViewModelInstanceTests: XCTestCase {
             dependencies: .init(
                 artboardService: .init(
                     dependencies: .init(
-                        commandQueue: mockCommandQueue,
-                        messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                        commandQueue: mockCommandQueue
                     )
                 )
             ),
@@ -1651,12 +1633,11 @@ class ViewModelInstanceTests: XCTestCase {
     @MainActor
     func test_setValue_withArtboardProperty_retainsArtboardAfterExternalReferenceIsDropped() async {
         let mockCommandQueue = MockCommandQueue()
-        let messageGate = CommandQueueMessageGate(driver: mockCommandQueue)
         let viewModelInstanceService = ViewModelInstanceService(
-            dependencies: .init(commandQueue: mockCommandQueue, messageGate: messageGate)
+            dependencies: .init(commandQueue: mockCommandQueue)
         )
         let artboardService = ArtboardService(
-            dependencies: .init(commandQueue: mockCommandQueue, messageGate: messageGate)
+            dependencies: .init(commandQueue: mockCommandQueue)
         )
 
         let deleteVMExpectation = expectation(description: "deleteViewModelInstance called")
@@ -1714,12 +1695,11 @@ class ViewModelInstanceTests: XCTestCase {
     @MainActor
     func test_setValue_withArtboardProperty_replacingArtboard_releasesPrevious() async {
         let mockCommandQueue = MockCommandQueue()
-        let messageGate = CommandQueueMessageGate(driver: mockCommandQueue)
         let viewModelInstanceService = ViewModelInstanceService(
-            dependencies: .init(commandQueue: mockCommandQueue, messageGate: messageGate)
+            dependencies: .init(commandQueue: mockCommandQueue)
         )
         let artboardService = ArtboardService(
-            dependencies: .init(commandQueue: mockCommandQueue, messageGate: messageGate)
+            dependencies: .init(commandQueue: mockCommandQueue)
         )
 
         let deleteVMExpectation = expectation(description: "deleteViewModelInstance called")
@@ -1809,7 +1789,7 @@ class ViewModelInstanceTests: XCTestCase {
         let viewModelInstance = makeViewModelInstance(mockCommandQueue: mockCommandQueue)
 
         // Assets used by the mutations below
-        let imageService = ImageService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let imageService = ImageService(dependencies: .init(commandQueue: mockCommandQueue))
         let imageDependencies = Image.Dependencies(imageService: imageService)
         let imageDecodeExpectation = expectation(description: "Image decoded")
         mockCommandQueue.stubDecodeImage { _, listener, requestID in
@@ -1822,8 +1802,7 @@ class ViewModelInstanceTests: XCTestCase {
 
         let fontService = FontService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
         let font = Font(
@@ -1832,8 +1811,7 @@ class ViewModelInstanceTests: XCTestCase {
         )
         let blobService = BlobService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                commandQueue: mockCommandQueue
             )
         )
         let blob = Blob(
@@ -1844,13 +1822,13 @@ class ViewModelInstanceTests: XCTestCase {
         let artboard = Artboard(
             dependencies: .init(
                 artboardService: .init(
-                    dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue))
+                    dependencies: .init(commandQueue: mockCommandQueue)
                 )
             ),
             artboardHandle: 42
         )
 
-        let nestedService = ViewModelInstanceService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let nestedService = ViewModelInstanceService(dependencies: .init(commandQueue: mockCommandQueue))
         let nestedInstance = ViewModelInstance(
             handle: 200,
             dependencies: .init(viewModelInstanceService: nestedService)
@@ -2554,7 +2532,7 @@ class ViewModelInstanceTests: XCTestCase {
         let mockCommandQueue = MockCommandQueue()
         let viewModelInstance = makeViewModelInstance(mockCommandQueue: mockCommandQueue)
         
-        let viewModelInstanceService = ViewModelInstanceService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let viewModelInstanceService = ViewModelInstanceService(dependencies: .init(commandQueue: mockCommandQueue))
         let nestedInstanceHandle: UInt64 = 200
         let nestedInstance = ViewModelInstance(
             handle: nestedInstanceHandle,
@@ -2712,7 +2690,7 @@ class ViewModelInstanceTests: XCTestCase {
         let viewModelInstance = makeViewModelInstance(mockCommandQueue: mockCommandQueue)
         
         let instanceToAppendHandle: UInt64 = 200
-        let viewModelInstanceService = ViewModelInstanceService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let viewModelInstanceService = ViewModelInstanceService(dependencies: .init(commandQueue: mockCommandQueue))
         let instanceToAppend = ViewModelInstance(
             handle: instanceToAppendHandle,
             dependencies: .init(
@@ -2737,7 +2715,7 @@ class ViewModelInstanceTests: XCTestCase {
         let viewModelInstance = makeViewModelInstance(mockCommandQueue: mockCommandQueue)
         
         let instanceToInsertHandle: UInt64 = 200
-        let viewModelInstanceService = ViewModelInstanceService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let viewModelInstanceService = ViewModelInstanceService(dependencies: .init(commandQueue: mockCommandQueue))
         let instanceToInsert = ViewModelInstance(
             handle: instanceToInsertHandle,
             dependencies: .init(
@@ -2782,7 +2760,7 @@ class ViewModelInstanceTests: XCTestCase {
         let viewModelInstance = makeViewModelInstance(mockCommandQueue: mockCommandQueue)
         
         let instanceToRemoveHandle: UInt64 = 200
-        let viewModelInstanceService = ViewModelInstanceService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let viewModelInstanceService = ViewModelInstanceService(dependencies: .init(commandQueue: mockCommandQueue))
         let instanceToRemove = ViewModelInstance(
             handle: instanceToRemoveHandle,
             dependencies: .init(
@@ -2825,7 +2803,7 @@ class ViewModelInstanceTests: XCTestCase {
     @MainActor
     func test_deleteViewModelInstance_whenCancelled_throwsCancelledError() async throws {
         let mockCommandQueue = MockCommandQueue()
-        let viewModelInstanceService = ViewModelInstanceService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let viewModelInstanceService = ViewModelInstanceService(dependencies: .init(commandQueue: mockCommandQueue))
 
         let enteredContinuation = expectation(description: "entered continuation")
         mockCommandQueue.stubDeleteViewModelInstance { _, _ in

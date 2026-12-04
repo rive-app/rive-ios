@@ -91,8 +91,7 @@ class WorkerTests: XCTestCase {
             dependencies: .init(
                 commandQueue: mockCommandQueue,
                 commandServer: mockCommandServer,
-                renderContext: RiveUIRenderContext(device: device),
-                messagePumpDriver: mockCommandQueue
+                renderContext: RiveUIRenderContext(device: device)
             )
         )
         let worker = Worker(
@@ -118,8 +117,7 @@ class WorkerTests: XCTestCase {
             dependencies: .init(
                 commandQueue: mockCommandQueue,
                 commandServer: mockCommandServer,
-                renderContext: RiveUIRenderContext(device: device),
-                messagePumpDriver: mockCommandQueue
+                renderContext: RiveUIRenderContext(device: device)
             )
         )
         
@@ -156,8 +154,7 @@ class WorkerTests: XCTestCase {
             dependencies: .init(
                 commandQueue: mockCommandQueue,
                 commandServer: mockCommandServer,
-                renderContext: RiveUIRenderContext(device: device),
-                messagePumpDriver: mockCommandQueue
+                renderContext: RiveUIRenderContext(device: device)
             )
         )
         let worker = Worker(dependencies: .init(workerService: workerService))
@@ -202,8 +199,7 @@ class WorkerTests: XCTestCase {
             dependencies: .init(
                 commandQueue: mockCommandQueue,
                 commandServer: mockCommandServer,
-                renderContext: RiveUIRenderContext(device: device),
-                messagePumpDriver: mockCommandQueue
+                renderContext: RiveUIRenderContext(device: device)
             )
         )
         let worker = Worker(dependencies: .init(workerService: workerService))
@@ -242,14 +238,13 @@ class WorkerTests: XCTestCase {
             dependencies: .init(
                 commandQueue: mockCommandQueue,
                 commandServer: mockCommandServer,
-                renderContext: RiveUIRenderContext(device: device),
-                messagePumpDriver: mockCommandQueue
+                renderContext: RiveUIRenderContext(device: device)
             )
         )
         let dependencies = Worker.Dependencies(workerService: workerService)
         let worker = Worker(dependencies: dependencies)
         
-        let mockRenderImageService = ImageService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let mockRenderImageService = ImageService(dependencies: .init(commandQueue: mockCommandQueue))
         let renderImageDependencies = Image.Dependencies(imageService: mockRenderImageService)
         let imageHandle: UInt64 = 123
         let renderImage = Image(handle: imageHandle, dependencies: renderImageDependencies)
@@ -281,14 +276,13 @@ class WorkerTests: XCTestCase {
             dependencies: .init(
                 commandQueue: mockCommandQueue,
                 commandServer: mockCommandServer,
-                renderContext: RiveUIRenderContext(device: device),
-                messagePumpDriver: mockCommandQueue
+                renderContext: RiveUIRenderContext(device: device)
             )
         )
         let dependencies = Worker.Dependencies(workerService: workerService)
         let worker = Worker(dependencies: dependencies)
 
-        let mockFontService = FontService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let mockFontService = FontService(dependencies: .init(commandQueue: mockCommandQueue))
         let fontDependencies = Font.Dependencies(fontService: mockFontService)
         let fontHandle: UInt64 = 456
         let font = Font(handle: fontHandle, dependencies: fontDependencies)
@@ -320,15 +314,13 @@ class WorkerTests: XCTestCase {
             dependencies: .init(
                 commandQueue: mockCommandQueue,
                 commandServer: mockCommandServer,
-                renderContext: RiveUIRenderContext(device: device),
-                messagePumpDriver: mockCommandQueue
+                renderContext: RiveUIRenderContext(device: device)
             )
         )
         let worker = Worker(dependencies: .init(workerService: workerService))
         let viewModelInstanceService = ViewModelInstanceService(
             dependencies: .init(
-                commandQueue: mockCommandQueue,
-                messageGate: workerService.messageGate
+                commandQueue: mockCommandQueue
             )
         )
         let viewModelInstance = ViewModelInstance(
@@ -390,14 +382,13 @@ class WorkerTests: XCTestCase {
             dependencies: .init(
                 commandQueue: mockCommandQueue,
                 commandServer: mockCommandServer,
-                renderContext: RiveUIRenderContext(device: device),
-                messagePumpDriver: mockCommandQueue
+                renderContext: RiveUIRenderContext(device: device)
             )
         )
         let dependencies = Worker.Dependencies(workerService: workerService)
         let worker = Worker(dependencies: dependencies)
 
-        let mockAudioService = AudioService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let mockAudioService = AudioService(dependencies: .init(commandQueue: mockCommandQueue))
         let audioDependencies = Audio.Dependencies(audioService: mockAudioService)
         let audioHandle: UInt64 = 789
         let audio = Audio(handle: audioHandle, dependencies: audioDependencies)
@@ -429,8 +420,7 @@ class WorkerTests: XCTestCase {
             dependencies: .init(
                 commandQueue: mockCommandQueue,
                 commandServer: mockCommandServer,
-                renderContext: RiveUIRenderContext(device: device),
-                messagePumpDriver: mockCommandQueue
+                renderContext: RiveUIRenderContext(device: device)
             )
         )
         let worker = Worker(
@@ -442,8 +432,7 @@ class WorkerTests: XCTestCase {
             dependencies: .init(
                 imageService: ImageService(
                     dependencies: .init(
-                        commandQueue: mockCommandQueue,
-                        messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                        commandQueue: mockCommandQueue
                     )
                 )
             )
@@ -453,8 +442,7 @@ class WorkerTests: XCTestCase {
             dependencies: .init(
                 fontService: FontService(
                     dependencies: .init(
-                        commandQueue: mockCommandQueue,
-                        messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                        commandQueue: mockCommandQueue
                     )
                 )
             )
@@ -464,8 +452,7 @@ class WorkerTests: XCTestCase {
             dependencies: .init(
                 audioService: AudioService(
                     dependencies: .init(
-                        commandQueue: mockCommandQueue,
-                        messageGate: CommandQueueMessageGate(driver: mockCommandQueue)
+                        commandQueue: mockCommandQueue
                     )
                 )
             )

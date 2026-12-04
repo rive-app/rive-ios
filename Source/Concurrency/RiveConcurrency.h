@@ -69,6 +69,5 @@ extern "C"
 #import <RiveRuntime/_RiveUIRenderContextProtocol.h>
 #import <RiveRuntime/RiveUIRenderContext.h>
 #import <RiveRuntime/_RiveUIDeferredRenderContext.h>
-#import <RiveRuntime/_RiveCommandQueueMessagePumpDriver.h>
 
 #endif /* RiveUI_h */

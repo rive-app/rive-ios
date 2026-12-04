@@ -16,8 +16,7 @@ final class RiveUIRendererRecordingTests: XCTestCase {
         let service = WorkerService(dependencies: .init(
             commandQueue: queue,
             commandServer: server,
-            renderContext: context,
-            messagePumpDriver: queue
+            renderContext: context
         ))
         let worker = Worker(dependencies: .init(workerService: service))
         let file = try await File(
@@ -96,8 +95,7 @@ final class RiveUIRendererRecordingTests: XCTestCase {
         let service = WorkerService(dependencies: .init(
             commandQueue: queue,
             commandServer: server,
-            renderContext: context,
-            messagePumpDriver: queue
+            renderContext: context
         ))
         let worker = Worker(dependencies: .init(workerService: service))
         let file = try await File(

@@ -106,14 +106,6 @@ final class ViewModelInstanceService: NSObject, ViewModelInstanceListener {
         self.dependencies = dependencies
     }
 
-    private func beginImmediateRequest(_ requestID: UInt64) {
-        dependencies.messageGate.processMessagesImmediately(requestID: requestID)
-    }
-
-    private func finishImmediateRequest(_ requestID: UInt64) {
-        dependencies.messageGate.callbackProcessed(requestID: requestID)
-    }
-
     /// Wraps a continuation-based command queue operation with cancellation support.
     private func withCancellableContinuation<T: Sendable>(
         cancelledError: Error,
@@ -126,14 +118,12 @@ final class ViewModelInstanceService: NSObject, ViewModelInstanceListener {
             }
             return try await withCheckedThrowingContinuation { continuation in
                 continuations[requestID] = AnyContinuation(continuation)
-                beginImmediateRequest(requestID)
                 operation(requestID)
             }
         } onCancel: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
                 if let continuation = self.continuations.removeValue(forKey: requestID) {
-                    self.finishImmediateRequest(requestID)
                     continuation.resume(throwing: cancelledError)
                 }
             }
@@ -696,7 +686,6 @@ final class ViewModelInstanceService: NSObject, ViewModelInstanceListener {
         message: String
     ) {
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             RiveLog.error(tag: .viewModelInstance, "\(Self.context(viewModelInstanceHandle)) Operation failed: \(message)")
             if let continuation = continuations.removeValue(forKey: requestID) {
                 continuation.resume(
@@ -721,9 +710,6 @@ final class ViewModelInstanceService: NSObject, ViewModelInstanceListener {
         let viewModelInstanceData = ViewModelInstanceData(from: data)
         Task { @MainActor in
             let subscription = propertySubscriptions.subscription(for: requestID)
-            if subscription == nil {
-                finishImmediateRequest(requestID)
-            }
             let continuation = continuations.removeValue(forKey: requestID)
             guard continuation != nil || subscription != nil else { return }
 
@@ -784,7 +770,6 @@ final class ViewModelInstanceService: NSObject, ViewModelInstanceListener {
         size: Int
     ) {
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             if let continuation = continuations.removeValue(forKey: requestID) {
                 RiveLog.trace(tag: .viewModelInstance, "\(Self.context(viewModelInstanceHandle)) Received list size \(size) for path '\(path)'")
                 try continuation.resume(returning: size)
@@ -802,7 +787,6 @@ final class ViewModelInstanceService: NSObject, ViewModelInstanceListener {
         viewModelName: String
     ) {
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             if let continuation = continuations.removeValue(forKey: requestID) {
                 RiveLog.trace(tag: .viewModelInstance, "\(Self.context(viewModelInstanceHandle)) Received view model name '\(viewModelName)'")
                 try continuation.resume(returning: viewModelName)
@@ -820,7 +804,6 @@ final class ViewModelInstanceService: NSObject, ViewModelInstanceListener {
         name: String
     ) {
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             if let continuation = continuations.removeValue(forKey: requestID) {
                 RiveLog.trace(tag: .viewModelInstance, "\(Self.context(viewModelInstanceHandle)) Received instance name '\(name)'")
                 try continuation.resume(returning: name)
@@ -837,7 +820,6 @@ final class ViewModelInstanceService: NSObject, ViewModelInstanceListener {
         requestID: UInt64
     ) {
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             if let continuation = continuations.removeValue(forKey: requestID) {
                 RiveLog.debug(tag: .viewModelInstance, "\(Self.context(viewModelInstanceHandle)) Deleted instance")
                 try continuation.resume(returning: viewModelInstanceHandle)
@@ -853,11 +835,5 @@ extension ViewModelInstanceService {
         /// The service registers itself as a `ViewModelInstanceListener` observer when calling command
         /// queue methods. All operations must be performed on the main thread.
         let commandQueue: any CommandQueueProtocol
-        let messageGate: CommandQueueMessageGate
-
-        init(commandQueue: any CommandQueueProtocol, messageGate: CommandQueueMessageGate) {
-            self.commandQueue = commandQueue
-            self.messageGate = messageGate
-        }
     }
 }

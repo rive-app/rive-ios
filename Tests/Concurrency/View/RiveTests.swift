@@ -16,11 +16,11 @@ class RiveTests: XCTestCase {
     func test_init_withAllParameters_succeeds() async throws {
         let (file, mockCommandQueue, _, _) = await File.mock(fileHandle: 123)
 
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboardDependencies = Artboard.Dependencies(artboardService: artboardService)
         let artboard = Artboard(dependencies: artboardDependencies, artboardHandle: 42)
         
-        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue))
         let stateMachineDependencies = StateMachine.Dependencies(stateMachineService: stateMachineService)
 
         let stateMachine = StateMachine(dependencies: stateMachineDependencies, stateMachineHandle: 99)
@@ -57,7 +57,7 @@ class RiveTests: XCTestCase {
             return 42
         }
         
-        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue))
         let stateMachineDependencies = StateMachine.Dependencies(stateMachineService: stateMachineService)
         let stateMachine = StateMachine(dependencies: stateMachineDependencies, stateMachineHandle: 99)
         
@@ -78,7 +78,7 @@ class RiveTests: XCTestCase {
     func test_init_withOptionalStateMachine_createsDefaultStateMachine() async throws {
         let (file, mockCommandQueue, _, _) = await File.mock(fileHandle: 123)
 
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboardDependencies = Artboard.Dependencies(artboardService: artboardService)
         let artboard = Artboard(dependencies: artboardDependencies, artboardHandle: 42)
         
@@ -148,15 +148,15 @@ class RiveTests: XCTestCase {
     func test_init_withDataBindViewModelInstance_bindsToStateMachine() async throws {
         let (file, mockCommandQueue, _, _) = await File.mock(fileHandle: 123)
 
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboardDependencies = Artboard.Dependencies(artboardService: artboardService)
         let artboard = Artboard(dependencies: artboardDependencies, artboardHandle: 42)
 
-        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue))
         let stateMachineDependencies = StateMachine.Dependencies(stateMachineService: stateMachineService)
         let stateMachine = StateMachine(dependencies: stateMachineDependencies, stateMachineHandle: 99)
 
-        let viewModelInstanceService = ViewModelInstanceService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let viewModelInstanceService = ViewModelInstanceService(dependencies: .init(commandQueue: mockCommandQueue))
         let viewModelInstance = ViewModelInstance(
             handle: 200,
             dependencies: .init(viewModelInstanceService: viewModelInstanceService)
@@ -227,7 +227,7 @@ class RiveTests: XCTestCase {
     func test_init_withArtboard_createsBoundDefaultStateMachineWithoutLookingUpInstances() async throws {
         let (file, mockCommandQueue, _, _) = await File.mock(fileHandle: 123)
         let fileService = file.dependencies.fileService
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboard = Artboard(dependencies: .init(artboardService: artboardService), artboardHandle: 42)
 
         mockCommandQueue.stubCreateDefaultStateMachine { artboardHandle, observer, requestID in
@@ -259,9 +259,9 @@ class RiveTests: XCTestCase {
     @MainActor
     func test_init_withStateMachine_doesNotRebindOrLookUpInstances() async throws {
         let (file, mockCommandQueue, _, _) = await File.mock(fileHandle: 123)
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboard = Artboard(dependencies: .init(artboardService: artboardService), artboardHandle: 42)
-        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue))
         let stateMachine = StateMachine(dependencies: .init(stateMachineService: stateMachineService), stateMachineHandle: 99)
 
         let rive = try await Rive(file: file, artboard: artboard, stateMachine: stateMachine)
@@ -277,11 +277,11 @@ class RiveTests: XCTestCase {
     @MainActor
     func test_init_withStateMachineAndCachedMain_doesNotExposeCachedInstanceThroughLegacyGetter() async throws {
         let (file, mockCommandQueue, _, _) = await File.mock(fileHandle: 123)
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboard = Artboard(dependencies: .init(artboardService: artboardService), artboardHandle: 42)
-        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue))
         let stateMachine = StateMachine(dependencies: .init(stateMachineService: stateMachineService), stateMachineHandle: 99)
-        let viewModelInstanceService = ViewModelInstanceService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let viewModelInstanceService = ViewModelInstanceService(dependencies: .init(commandQueue: mockCommandQueue))
         let viewModelInstance = ViewModelInstance(
             handle: 200,
             dependencies: .init(viewModelInstanceService: viewModelInstanceService)
@@ -304,11 +304,11 @@ class RiveTests: XCTestCase {
         let (file, mockCommandQueue, _, _) = await File.mock(fileHandle: 123)
         let fileService = file.dependencies.fileService
 
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboardDependencies = Artboard.Dependencies(artboardService: artboardService)
         let artboard = Artboard(dependencies: artboardDependencies, artboardHandle: 42)
 
-        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue))
         let stateMachineDependencies = StateMachine.Dependencies(stateMachineService: stateMachineService)
         let stateMachine = StateMachine(dependencies: stateMachineDependencies, stateMachineHandle: 99)
 
@@ -344,11 +344,11 @@ class RiveTests: XCTestCase {
     func test_init_withDataBindNone_doesNotBind() async throws {
         let (file, mockCommandQueue, _, _) = await File.mock(fileHandle: 123)
 
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboardDependencies = Artboard.Dependencies(artboardService: artboardService)
         let artboard = Artboard(dependencies: artboardDependencies, artboardHandle: 42)
         
-        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue))
         let stateMachineDependencies = StateMachine.Dependencies(stateMachineService: stateMachineService)
         let stateMachine = StateMachine(dependencies: stateMachineDependencies, stateMachineHandle: 99)
         
@@ -377,11 +377,11 @@ class RiveTests: XCTestCase {
         let (file, mockCommandQueue, _, _) = await File.mock(fileHandle: 123)
         let fileService = file.dependencies.fileService
 
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
         let artboardDependencies = Artboard.Dependencies(artboardService: artboardService)
         let artboard = Artboard(dependencies: artboardDependencies, artboardHandle: 42)
 
-        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue))
         let stateMachineDependencies = StateMachine.Dependencies(stateMachineService: stateMachineService)
         let stateMachine = StateMachine(dependencies: stateMachineDependencies, stateMachineHandle: 99)
 

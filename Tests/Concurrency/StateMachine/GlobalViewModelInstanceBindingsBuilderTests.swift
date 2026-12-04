@@ -18,8 +18,7 @@ class GlobalViewModelInstanceBindingsBuilderTests: XCTestCase {
     ) -> StateMachine {
         let service = StateMachineService(
             dependencies: .init(
-                commandQueue: commandQueue,
-                messageGate: CommandQueueMessageGate(driver: commandQueue)
+                commandQueue: commandQueue
             )
         )
         let stateMachine = StateMachine(
@@ -40,8 +39,7 @@ class GlobalViewModelInstanceBindingsBuilderTests: XCTestCase {
     ) -> ViewModelInstance {
         let service = ViewModelInstanceService(
             dependencies: .init(
-                commandQueue: commandQueue,
-                messageGate: CommandQueueMessageGate(driver: commandQueue)
+                commandQueue: commandQueue
             )
         )
         return ViewModelInstance(
@@ -344,7 +342,7 @@ class GlobalViewModelInstanceBindingsBuilderTests: XCTestCase {
         let first = makeStateMachine(commandQueue: commandQueue)
         let file = first.sourceArtboard.sourceFile
         let artboard = Artboard(dependencies: first.sourceArtboard.dependencies, artboardHandle: 456, sourceFile: file)
-        let service = StateMachineService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        let service = StateMachineService(dependencies: .init(commandQueue: commandQueue))
         let second = StateMachine(dependencies: .init(stateMachineService: service), stateMachineHandle: 789, sourceArtboard: artboard)
         let theme = makeViewModelInstance(handle: 1, commandQueue: commandQueue)
 

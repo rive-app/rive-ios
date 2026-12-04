@@ -179,14 +179,13 @@ private struct RedrawFixture {
             throw XCTSkip("Metal is unavailable")
         }
         let (file, commandQueue, _, _) = await File.mock(fileHandle: 123)
-        let messageGate = CommandQueueMessageGate(driver: commandQueue)
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: commandQueue, messageGate: messageGate))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: commandQueue))
         let artboard = Artboard(
             dependencies: .init(artboardService: artboardService),
             artboardHandle: 42,
             sourceFile: file
         )
-        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: commandQueue, messageGate: messageGate))
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: commandQueue))
         let stateMachine = StateMachine(
             dependencies: .init(stateMachineService: stateMachineService),
             stateMachineHandle: 123,

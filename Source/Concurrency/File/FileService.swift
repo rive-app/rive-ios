@@ -44,14 +44,6 @@ final class FileService: NSObject, FileListener {
         super.init()
     }
 
-    private func beginImmediateRequest(_ requestID: UInt64) {
-        dependencies.messageGate.processMessagesImmediately(requestID: requestID)
-    }
-
-    private func finishImmediateRequest(_ requestID: UInt64) {
-        dependencies.messageGate.callbackProcessed(requestID: requestID)
-    }
-
     /// Wraps a continuation-based command queue operation with cancellation support.
     private func withCancellableRequest<T: Sendable>(
         mapError: @escaping (String) -> Error,
@@ -65,14 +57,12 @@ final class FileService: NSObject, FileListener {
                     continuation: AnyContinuation(continuation),
                     mapError: mapError
                 )
-                beginImmediateRequest(requestID)
                 operation(requestID)
             }
         } onCancel: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
                 if let request = self.continuations.removeValue(forKey: requestID) {
-                    self.finishImmediateRequest(requestID)
                     request.continuation.resume(throwing: FileError.cancelled)
                 }
             }
@@ -291,7 +281,6 @@ final class FileService: NSObject, FileListener {
     ///   - requestID: The request ID matching the one used when calling `commandQueue.loadFile`
     nonisolated func onFileLoaded(_ handle: UInt64, requestID: UInt64) {
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             guard let request = continuations.removeValue(forKey: requestID) else { return }
             RiveLog.debug(tag: .file, "\(Self.context(handle)) Loaded file")
             try request.continuation.resume(returning: handle)
@@ -304,7 +293,6 @@ final class FileService: NSObject, FileListener {
     /// resume the continuation associated with the delete request.
     nonisolated func onFileDeleted(_ handle: UInt64, requestID: UInt64) {
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             guard let request = continuations.removeValue(forKey: requestID) else { return }
             RiveLog.debug(tag: .file, "\(Self.context(handle)) Deleted file")
             try request.continuation.resume(returning: handle)
@@ -323,7 +311,6 @@ final class FileService: NSObject, FileListener {
     ///   - message: Error message from the C++ runtime
     nonisolated func onFileError(_ fileHandle: UInt64, requestID: UInt64, message: String) {
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             guard let request = continuations.removeValue(forKey: requestID) else { return }
             RiveLog.error(tag: .file, "\(Self.context(fileHandle)) Operation failed: \(message)")
             request.continuation.resume(throwing: request.mapError(message))
@@ -336,7 +323,6 @@ final class FileService: NSObject, FileListener {
     /// continuations dictionary and resume the continuation with the new artboard handle.
     nonisolated func onArtboardInstantiated(_ fileHandle: UInt64, requestID: UInt64, artboardHandle: UInt64) {
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             guard let request = continuations.removeValue(forKey: requestID) else { return }
             RiveLog.debug(tag: .file, "\(Self.context(fileHandle)) Instantiated artboard (\(artboardHandle))")
             try request.continuation.resume(returning: artboardHandle)
@@ -349,7 +335,6 @@ final class FileService: NSObject, FileListener {
     /// continuations dictionary and resume the continuation with the new view model instance handle.
     nonisolated func onViewModelInstanceInstantiated(_ fileHandle: UInt64, requestID: UInt64, viewModelInstanceHandle: UInt64) {
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             guard let request = continuations.removeValue(forKey: requestID) else { return }
             RiveLog.debug(tag: .file, "\(Self.context(fileHandle)) Instantiated view model instance (\(viewModelInstanceHandle))")
             try request.continuation.resume(returning: viewModelInstanceHandle)
@@ -362,7 +347,6 @@ final class FileService: NSObject, FileListener {
     /// the continuation with the artboard names.
     nonisolated func onArtboardsListed(_ fileHandle: UInt64, requestID: UInt64, names: [String]) {
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             guard let request = continuations.removeValue(forKey: requestID) else { return }
             RiveLog.debug(tag: .file, "\(Self.context(fileHandle)) Received \(names.count) artboard names")
             try request.continuation.resume(returning: names)
@@ -375,7 +359,6 @@ final class FileService: NSObject, FileListener {
     /// the continuation with the view model names.
     nonisolated func onViewModelsListed(_ fileHandle: UInt64, requestID: UInt64, names: [String]) {
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             guard let request = continuations.removeValue(forKey: requestID) else { return }
             RiveLog.debug(tag: .file, "\(Self.context(fileHandle)) Received \(names.count) view model names")
             try request.continuation.resume(returning: names)
@@ -388,7 +371,6 @@ final class FileService: NSObject, FileListener {
     /// the continuation with the global view model names.
     nonisolated func onGlobalViewModelsListed(_ fileHandle: UInt64, requestID: UInt64, names: [String]) {
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             guard let request = continuations.removeValue(forKey: requestID) else { return }
             RiveLog.debug(tag: .file, "\(Self.context(fileHandle)) Received \(names.count) global view model names")
             try request.continuation.resume(returning: names)
@@ -401,7 +383,6 @@ final class FileService: NSObject, FileListener {
     /// the continuation with the instance names.
     nonisolated func onViewModelInstanceNamesListed(_ fileHandle: UInt64, requestID: UInt64, viewModelName: String, names: [String]) {
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             guard let request = continuations.removeValue(forKey: requestID) else { return }
             RiveLog.debug(tag: .file, "\(Self.context(fileHandle)) Received \(names.count) instance names for view model '\(viewModelName)'")
             try request.continuation.resume(returning: names)
@@ -417,7 +398,6 @@ final class FileService: NSObject, FileListener {
             try ViewModelProperty(from: dictionary)
         }) ?? []
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             guard let request = continuations.removeValue(forKey: requestID) else { return }
             RiveLog.debug(tag: .file, "\(Self.context(fileHandle)) Received \(properties.count) property definitions for view model '\(viewModelName)'")
             try request.continuation.resume(returning: properties)
@@ -434,7 +414,6 @@ final class FileService: NSObject, FileListener {
         }) ?? []
 
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             guard let request = continuations.removeValue(forKey: requestID) else { return }
             RiveLog.debug(tag: .file, "\(Self.context(fileHandle)) Received \(enums.count) view model enums")
             try request.continuation.resume(returning: enums)
@@ -473,7 +452,6 @@ final class FileService: NSObject, FileListener {
             result = .failure(error)
         }
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             guard let request = continuations.removeValue(forKey: requestID) else { return }
             switch result {
             case .success(let fileAssets):
@@ -516,11 +494,5 @@ extension FileService {
         /// The service registers itself as a `FileListener` observer when calling command
         /// queue methods. All operations must be performed on the main thread.
         let commandQueue: CommandQueueProtocol
-        let messageGate: CommandQueueMessageGate
-
-        init(commandQueue: CommandQueueProtocol, messageGate: CommandQueueMessageGate) {
-            self.commandQueue = commandQueue
-            self.messageGate = messageGate
-        }
     }
 }

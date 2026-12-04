@@ -14,7 +14,7 @@ class AudioTests: XCTestCase {
     @MainActor
     func test_init_withValidData_succeeds() async throws {
         let commandQueue = MockCommandQueue()
-        let audioService = AudioService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        let audioService = AudioService(dependencies: .init(commandQueue: commandQueue))
         let dependencies = Audio.Dependencies(audioService: audioService)
         
         let testData = Data([0x00, 0x01, 0x02, 0x03])
@@ -42,7 +42,7 @@ class AudioTests: XCTestCase {
     @MainActor
     func test_init_withInvalidData_throwsError() async {
         let commandQueue = MockCommandQueue()
-        let audioService = AudioService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        let audioService = AudioService(dependencies: .init(commandQueue: commandQueue))
         let dependencies = Audio.Dependencies(audioService: audioService)
 
         let testData = Data([0x00, 0x01, 0x02, 0x03])
@@ -91,8 +91,7 @@ class AudioTests: XCTestCase {
     func test_deleteAudio_whenAlreadyCancelled_throwsAudioErrorWithoutEnqueuing() async {
         let commandQueue = MockCommandQueue()
         let service = AudioService(dependencies: .init(
-            commandQueue: commandQueue,
-            messageGate: CommandQueueMessageGate(driver: commandQueue)
+            commandQueue: commandQueue
         ))
         commandQueue.stubDeleteAudio { handle in
             service.onAudioSourceDeleted(handle, requestID: commandQueue.deleteAudioCalls.last!.requestID)
@@ -118,8 +117,7 @@ class AudioTests: XCTestCase {
     func test_decodeAudio_whenAlreadyCancelled_throwsAudioErrorWithoutEnqueuing() async {
         let commandQueue = MockCommandQueue()
         let service = AudioService(dependencies: .init(
-            commandQueue: commandQueue,
-            messageGate: CommandQueueMessageGate(driver: commandQueue)
+            commandQueue: commandQueue
         ))
         commandQueue.stubDecodeAudio { _, listener, requestID in
             listener.onAudioSourceDecoded(42, requestID: requestID)
@@ -150,8 +148,7 @@ class AudioTests: XCTestCase {
         for decodeFails in [false, true] {
             let commandQueue = MockCommandQueue()
             let audioService = AudioService(dependencies: .init(
-                commandQueue: commandQueue,
-                messageGate: CommandQueueMessageGate(driver: commandQueue)
+                commandQueue: commandQueue
             ))
             let enteredContinuation = expectation(description: "decode enqueued")
             commandQueue.stubDecodeAudio { _, _, _ in
@@ -203,7 +200,7 @@ class AudioTests: XCTestCase {
     @MainActor
     func test_deleteAudio_whenCancelled_throwsCancelledError() async throws {
         let commandQueue = MockCommandQueue()
-        let audioService = AudioService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        let audioService = AudioService(dependencies: .init(commandQueue: commandQueue))
 
         let enteredContinuation = expectation(description: "entered continuation")
         commandQueue.stubDeleteAudio { handle in
@@ -235,7 +232,7 @@ class AudioTests: XCTestCase {
     @MainActor
     func test_deinit_callsDeleteAudio() async throws {
         let commandQueue = MockCommandQueue()
-        let audioService = AudioService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        let audioService = AudioService(dependencies: .init(commandQueue: commandQueue))
         let dependencies = Audio.Dependencies(audioService: audioService)
         
         let testData = Data([0x00, 0x01, 0x02, 0x03])
@@ -286,7 +283,7 @@ class AudioTests: XCTestCase {
     @MainActor
     func test_decodeAudio_whenNoHandleIsCreated_doesNotDeleteHandle() async {
         let commandQueue = MockCommandQueue()
-        var service: AudioService? = AudioService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        var service: AudioService? = AudioService(dependencies: .init(commandQueue: commandQueue))
         weak var releasedService = service
         commandQueue.stubDecodeAudio { _, listener, requestID in
             listener.onAudioSourceError(0, requestID: requestID, message: "Allocation failed")

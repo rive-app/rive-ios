@@ -134,8 +134,7 @@ public final class Worker: Sendable {
                     dependencies: .init(
                         commandQueue: commandQueue,
                         commandServer: commandServer,
-                        renderContext: renderContext.value,
-                        messagePumpDriver: commandQueue
+                        renderContext: renderContext.value
                     )
                 )
             )
@@ -175,8 +174,7 @@ public final class Worker: Sendable {
                     dependencies: .init(
                         commandQueue: commandQueue,
                         commandServer: commandServer,
-                        renderContext: renderContext,
-                        messagePumpDriver: commandQueue
+                        renderContext: renderContext
                     )
                 )
             )
@@ -195,6 +193,9 @@ public final class Worker: Sendable {
         self.dependencies = dependencies
     }
 
+    /// Stops the worker once nothing references it. Replies the queue has not
+    /// yet delivered are discarded, and a request still awaiting one never
+    /// completes.
     deinit {
         let service = dependencies.workerService
         Task { @MainActor in
@@ -216,8 +217,7 @@ public final class Worker: Sendable {
             dependencies: .init(
                 imageService: .init(
                     dependencies: .init(
-                        commandQueue: dependencies.workerService.dependencies.commandQueue,
-                        messageGate: dependencies.workerService.messageGate
+                        commandQueue: dependencies.workerService.dependencies.commandQueue
                     )
                 )
             )
@@ -372,8 +372,7 @@ public final class Worker: Sendable {
             dependencies: .init(
                 audioService: .init(
                     dependencies: .init(
-                        commandQueue: dependencies.workerService.dependencies.commandQueue,
-                        messageGate: dependencies.workerService.messageGate
+                        commandQueue: dependencies.workerService.dependencies.commandQueue
                     )
                 )
             )
@@ -419,8 +418,7 @@ public final class Worker: Sendable {
         .init(
             fontService: .init(
                 dependencies: .init(
-                    commandQueue: dependencies.workerService.dependencies.commandQueue,
-                    messageGate: dependencies.workerService.messageGate
+                    commandQueue: dependencies.workerService.dependencies.commandQueue
                 )
             )
         )
@@ -431,8 +429,7 @@ public final class Worker: Sendable {
         .init(
             blobService: .init(
                 dependencies: .init(
-                    commandQueue: dependencies.workerService.dependencies.commandQueue,
-                    messageGate: dependencies.workerService.messageGate
+                    commandQueue: dependencies.workerService.dependencies.commandQueue
                 )
             )
         )

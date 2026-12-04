@@ -14,6 +14,12 @@
 
 @interface RiveCommandQueue ()
 @property(nonatomic, readonly) rive::rcp<rive::CommandQueue> commandQueue;
+
+/**
+ * Schedules one main-queue drain if the server has posted messages. Safe to
+ * call from the command server thread.
+ */
+- (void)_wakeIfNeeded;
 @end
 
 #endif /* RiveConcurrency_Private_h */

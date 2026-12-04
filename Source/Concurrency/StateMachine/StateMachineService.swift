@@ -46,14 +46,6 @@ final class StateMachineService: NSObject, StateMachineListener {
         super.init()
     }
 
-    private func beginImmediateRequest(_ requestID: UInt64) {
-        dependencies.messageGate.processMessagesImmediately(requestID: requestID)
-    }
-
-    private func finishImmediateRequest(_ requestID: UInt64) {
-        dependencies.messageGate.callbackProcessed(requestID: requestID)
-    }
-
     /// Wraps a continuation-based command queue operation with cancellation support.
     ///
     /// Checked continuations are not resumed automatically when their task is
@@ -73,14 +65,12 @@ final class StateMachineService: NSObject, StateMachineListener {
                     continuation: AnyContinuation(continuation),
                     handle: nil
                 )
-                beginImmediateRequest(requestID)
                 requests[requestID]?.handle = operation(requestID)
             }
         } onCancel: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
                 if let request = self.requests.removeValue(forKey: requestID) {
-                    self.finishImmediateRequest(requestID)
                     if let handle = request.handle {
                         let deletionRequestID = self.dependencies.commandQueue.nextRequestID
                         self.dependencies.commandQueue.deleteViewModelInstance(handle, requestID: deletionRequestID)
@@ -369,7 +359,6 @@ final class StateMachineService: NSObject, StateMachineListener {
                 return
             }
 
-            finishImmediateRequest(requestID)
             if let handle = request.handle {
                 dependencies.commandQueue.deleteViewModelInstanceListener(handle)
             }
@@ -383,7 +372,6 @@ final class StateMachineService: NSObject, StateMachineListener {
                 return
             }
 
-            finishImmediateRequest(requestID)
             RiveLog.debug(tag: .stateMachine, "\(Self.context(stateMachineHandle)) Deleted state machine")
             do {
                 try request.continuation.resume(returning: stateMachineHandle)
@@ -412,7 +400,6 @@ final class StateMachineService: NSObject, StateMachineListener {
                 return
             }
 
-            finishImmediateRequest(requestID)
             RiveLog.debug(tag: .stateMachine, "\(Self.context(stateMachineHandle)) Received view model instance (\(viewModelInstanceHandle))")
             do {
                 try request.continuation.resume(returning: viewModelInstanceHandle)
@@ -432,7 +419,6 @@ final class StateMachineService: NSObject, StateMachineListener {
 
     nonisolated func onHasFocusNodesReceived(_ stateMachineHandle: UInt64, requestID: UInt64, hasFocusNodes: Bool) {
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             guard let request = requests.removeValue(forKey: requestID) else {
                 #if TESTING
                 onFocusResponseDiscarded?(requestID)
@@ -459,7 +445,6 @@ final class StateMachineService: NSObject, StateMachineListener {
             expectsKeyboardInput: focusState.expectsKeyboardInput
         )
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             guard let request = requests.removeValue(forKey: requestID) else {
                 #if TESTING
                 onFocusResponseDiscarded?(requestID)
@@ -483,11 +468,5 @@ extension StateMachineService {
         /// The command queue used to send state machine-related commands to the C++ runtime.
         /// All operations must be performed on the main thread.
         let commandQueue: CommandQueueProtocol
-        let messageGate: CommandQueueMessageGate
-
-        init(commandQueue: CommandQueueProtocol, messageGate: CommandQueueMessageGate) {
-            self.commandQueue = commandQueue
-            self.messageGate = messageGate
-        }
     }
 }

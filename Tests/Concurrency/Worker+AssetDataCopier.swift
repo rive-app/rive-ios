@@ -15,8 +15,7 @@ extension Worker {
         let workerService = WorkerService(dependencies: .init(
             commandQueue: commandQueue,
             commandServer: commandServer,
-            renderContext: renderContext,
-            messagePumpDriver: commandQueue
+            renderContext: renderContext
         ))
         self.init(dependencies: .init(workerService: workerService))
     }

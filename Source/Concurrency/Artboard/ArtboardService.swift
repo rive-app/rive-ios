@@ -43,14 +43,6 @@ final class ArtboardService: NSObject, ArtboardListener {
         self.dependencies = dependencies
     }
 
-    private func beginImmediateRequest(_ requestID: UInt64) {
-        dependencies.messageGate.processMessagesImmediately(requestID: requestID)
-    }
-
-    private func finishImmediateRequest(_ requestID: UInt64) {
-        dependencies.messageGate.callbackProcessed(requestID: requestID)
-    }
-
     /// Wraps a continuation-based command queue operation with cancellation support.
     private func withCancellableRequest<T: Sendable>(
         mapError: @escaping (String) -> Error,
@@ -64,14 +56,12 @@ final class ArtboardService: NSObject, ArtboardListener {
                     continuation: AnyContinuation(continuation),
                     mapError: mapError
                 )
-                beginImmediateRequest(requestID)
                 operation(requestID)
             }
         } onCancel: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
                 if let request = self.requests.removeValue(forKey: requestID) {
-                    self.finishImmediateRequest(requestID)
                     request.continuation.resume(throwing: ArtboardError.cancelled)
                 }
             }
@@ -200,7 +190,6 @@ final class ArtboardService: NSObject, ArtboardListener {
     /// requests dictionary and resume its continuation with the state machine names.
     nonisolated func onStateMachineNamesListed(_ artboardHandle: UInt64, names: [String], requestID: UInt64) {
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             guard let request = requests.removeValue(forKey: requestID) else { return }
             RiveLog.debug(tag: .artboard, "\(Self.context(artboardHandle)) Received \(names.count) state machine names")
             try request.continuation.resume(returning: names)
@@ -213,7 +202,6 @@ final class ArtboardService: NSObject, ArtboardListener {
     /// requests dictionary and resume its continuation with the view model name and instance name.
     nonisolated func onDefaultViewModelInfoReceived(_ artboardHandle: UInt64, requestID: UInt64, viewModelName: String, instanceName: String) {
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             guard let request = requests.removeValue(forKey: requestID) else { return }
             RiveLog.debug(tag: .artboard, "\(Self.context(artboardHandle)) Received default view model info '\(viewModelName)' / '\(instanceName)'")
             try request.continuation.resume(returning: (viewModelName: viewModelName, instanceName: instanceName))
@@ -226,7 +214,6 @@ final class ArtboardService: NSObject, ArtboardListener {
     /// requests dictionary and resume its continuation with the new state machine handle.
     nonisolated func onStateMachineInstantiated(_ artboardHandle: UInt64, requestID: UInt64, stateMachineHandle: UInt64) {
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             guard let request = requests.removeValue(forKey: requestID) else { return }
             RiveLog.debug(tag: .artboard, "\(Self.context(artboardHandle)) Instantiated state machine (\(stateMachineHandle))")
             try request.continuation.resume(returning: stateMachineHandle)
@@ -239,7 +226,6 @@ final class ArtboardService: NSObject, ArtboardListener {
     /// requests dictionary and resume its continuation with the volume value.
     nonisolated func onArtboardVolumeReceived(_ artboardHandle: UInt64, requestID: UInt64, volume: Float) {
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             guard let request = requests.removeValue(forKey: requestID) else { return }
             RiveLog.debug(tag: .artboard, "\(Self.context(artboardHandle)) Received volume \(volume)")
             try request.continuation.resume(returning: volume)
@@ -252,7 +238,6 @@ final class ArtboardService: NSObject, ArtboardListener {
     /// requests dictionary and resume its continuation with the error mapped by the originating request.
     nonisolated func onArtboardError(_ artboardHandle: UInt64, requestID: UInt64, message: String) {
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             guard let request = requests.removeValue(forKey: requestID) else { return }
             RiveLog.error(tag: .artboard, "\(Self.context(artboardHandle)) Operation failed: \(message)")
             request.continuation.resume(throwing: request.mapError(message))
@@ -287,7 +272,6 @@ final class ArtboardService: NSObject, ArtboardListener {
     /// requests dictionary and resume its continuation with the artboard size.
     nonisolated func onArtboardSizeReceived(_ artboardHandle: UInt64, requestID: UInt64, width: Float, height: Float) {
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             guard let request = requests.removeValue(forKey: requestID) else { return }
             RiveLog.debug(tag: .artboard, "\(Self.context(artboardHandle)) Received size \(width)x\(height)")
             try request.continuation.resume(returning: CGSize(width: CGFloat(width), height: CGFloat(height)))
@@ -300,7 +284,6 @@ final class ArtboardService: NSObject, ArtboardListener {
     /// requests dictionary and resume its continuation with the artboard handle.
     nonisolated func onArtboardDeleted(_ artboardHandle: UInt64, requestID: UInt64) {
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             guard let request = requests.removeValue(forKey: requestID) else { return }
             RiveLog.debug(tag: .artboard, "\(Self.context(artboardHandle)) Deleted artboard")
             try request.continuation.resume(returning: artboardHandle)
@@ -315,11 +298,5 @@ extension ArtboardService {
         /// The service registers itself as an `ArtboardListener` observer when calling command
         /// queue methods. All operations must be performed on the main thread.
         let commandQueue: CommandQueueProtocol
-        let messageGate: CommandQueueMessageGate
-
-        init(commandQueue: CommandQueueProtocol, messageGate: CommandQueueMessageGate) {
-            self.commandQueue = commandQueue
-            self.messageGate = messageGate
-        }
     }
 }

@@ -16,9 +16,6 @@ import Foundation
 @MainActor
 final class WorkerService {
     let dependencies: Dependencies
-    lazy var messageGate = CommandQueueMessageGate(
-        driver: dependencies.messagePumpDriver
-    )
 
     @MainActor
     init(dependencies: Dependencies) {
@@ -36,12 +33,12 @@ final class WorkerService {
 
     /// Begins asynchronous worker shutdown.
     ///
-    /// Stops message pumping and enqueues the queue's disconnect command. The server exits its
-    /// background loop afterward and then ends the render context's processing session.
+    /// Enqueues the queue's disconnect command, after which the queue delivers no further
+    /// messages. The server exits its background loop afterward and then ends the render
+    /// context's processing session.
     @MainActor
     func stop() {
         RiveLog.debug(tag: .worker, "[Worker] Stopping worker")
-        messageGate.stop()
         dependencies.commandQueue.disconnect()
     }
 
@@ -117,19 +114,5 @@ extension WorkerService {
         /// The per-worker context shared by the command server and every
         /// renderer created for this worker.
         let renderContext: any _RiveUIRenderContextProtocol
-        /// Internal queue lifecycle driver used by the message gate.
-        let messagePumpDriver: any _CommandQueueMessagePumpDriver
-
-        init(
-            commandQueue: CommandQueueProtocol,
-            commandServer: CommandServerProtocol,
-            renderContext: any _RiveUIRenderContextProtocol,
-            messagePumpDriver: any _CommandQueueMessagePumpDriver
-        ) {
-            self.commandQueue = commandQueue
-            self.commandServer = commandServer
-            self.renderContext = renderContext
-            self.messagePumpDriver = messagePumpDriver
-        }
     }
 }

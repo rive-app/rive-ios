@@ -25,15 +25,14 @@ extension File {
             dependencies: .init(
                 commandQueue: mockCommandQueue,
                 commandServer: mockCommandServer,
-                renderContext: RiveUIRenderContext(device: device),
-                messagePumpDriver: mockCommandQueue
+                renderContext: RiveUIRenderContext(device: device)
             )
         )
         let dependencies = Worker.Dependencies(workerService: workerService)
         let worker = Worker(dependencies: dependencies)
         
         let mockFileLoader = MockFileLoader()
-        let fileService = FileService(dependencies: .init(commandQueue: mockCommandQueue, messageGate: CommandQueueMessageGate(driver: mockCommandQueue)))
+        let fileService = FileService(dependencies: .init(commandQueue: mockCommandQueue))
         let fileDependencies = Dependencies(
             fileLoader: mockFileLoader,
             fileService: fileService
@@ -53,13 +52,12 @@ extension Artboard {
         let workerService = WorkerService(dependencies: .init(
             commandQueue: commandQueue,
             commandServer: MockCommandServer(),
-            renderContext: RiveUIRenderContext(device: MTLCreateSystemDefaultDevice()!),
-            messagePumpDriver: commandQueue
+            renderContext: RiveUIRenderContext(device: MTLCreateSystemDefaultDevice()!)
         ))
         let file = File(
             dependencies: .init(
                 fileLoader: MockFileLoader(),
-                fileService: FileService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+                fileService: FileService(dependencies: .init(commandQueue: commandQueue))
             ),
             fileHandle: 1,
             worker: Worker(dependencies: .init(workerService: workerService))
@@ -74,8 +72,7 @@ extension StateMachine {
         let service = dependencies.stateMachineService
         let artboard = Artboard(
             dependencies: .init(artboardService: ArtboardService(dependencies: .init(
-                commandQueue: service.dependencies.commandQueue,
-                messageGate: service.dependencies.messageGate
+                commandQueue: service.dependencies.commandQueue
             ))),
             artboardHandle: 1
         )

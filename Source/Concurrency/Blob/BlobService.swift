@@ -32,14 +32,6 @@ final class BlobService: NSObject, BlobListener {
         self.dependencies = dependencies
     }
 
-    private func beginImmediateRequest(_ requestID: UInt64) {
-        dependencies.messageGate.processMessagesImmediately(requestID: requestID)
-    }
-
-    private func finishImmediateRequest(_ requestID: UInt64) {
-        dependencies.messageGate.callbackProcessed(requestID: requestID)
-    }
-
     /// Wraps a continuation-based command queue operation with cancellation support.
     private func withCancellableContinuation(
         cancelledError: Error,
@@ -52,14 +44,12 @@ final class BlobService: NSObject, BlobListener {
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 continuations[requestID] = continuation
-                beginImmediateRequest(requestID)
                 operation(requestID)
             }
         } onCancel: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
                 if let continuation = self.continuations.removeValue(forKey: requestID) {
-                    self.finishImmediateRequest(requestID)
                     continuation.resume(throwing: cancelledError)
                 }
             }
@@ -121,7 +111,6 @@ final class BlobService: NSObject, BlobListener {
     /// Listener callback invoked by the command server. Resumes the continuation with the blob handle.
     nonisolated func onBlobDecoded(_ blobHandle: UInt64, requestID: UInt64) {
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             guard let continuation = continuations.removeValue(forKey: requestID) else {
                 return
             }
@@ -136,7 +125,6 @@ final class BlobService: NSObject, BlobListener {
     /// Listener callback invoked by the command server. Resumes the continuation with a `BlobError`.
     nonisolated func onBlobError(_ blobHandle: UInt64, requestID: UInt64, message: String) {
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             guard let continuation = continuations.removeValue(forKey: requestID) else {
                 return
             }
@@ -151,7 +139,6 @@ final class BlobService: NSObject, BlobListener {
     /// Listener callback invoked by the command server. Resumes the continuation with the blob handle.
     nonisolated func onBlobDeleted(_ blobHandle: UInt64, requestID: UInt64) {
         Task { @MainActor in
-            finishImmediateRequest(requestID)
             guard let continuation = continuations.removeValue(forKey: requestID) else {
                 return
             }
@@ -169,11 +156,5 @@ extension BlobService {
         /// The service registers itself as a `BlobListener` observer when calling command
         /// queue methods. All operations must be performed on the main thread.
         let commandQueue: CommandQueueProtocol
-        let messageGate: CommandQueueMessageGate
-
-        init(commandQueue: CommandQueueProtocol, messageGate: CommandQueueMessageGate) {
-            self.commandQueue = commandQueue
-            self.messageGate = messageGate
-        }
     }
 }

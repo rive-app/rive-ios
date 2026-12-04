@@ -477,9 +477,8 @@ class SemanticsControllerTests: XCTestCase {
 
     private func makeFixture() -> Fixture {
         let commandQueue = MockCommandQueue()
-        let messageGate = CommandQueueMessageGate(driver: commandQueue)
         let stateMachineService = StateMachineService(
-            dependencies: .init(commandQueue: commandQueue, messageGate: messageGate)
+            dependencies: .init(commandQueue: commandQueue)
         )
         let stateMachine = StateMachine(
             dependencies: .init(stateMachineService: stateMachineService),

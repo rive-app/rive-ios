@@ -158,8 +158,7 @@ public final class Artboard: Equatable, Sendable {
         }
         let stateMachineService = StateMachineService(
             dependencies: .init(
-                commandQueue: dependencies.artboardService.dependencies.commandQueue,
-                messageGate: dependencies.artboardService.dependencies.messageGate
+                commandQueue: dependencies.artboardService.dependencies.commandQueue
             )
         )
         let handle = try await dependencies.artboardService.instantiateStateMachine(

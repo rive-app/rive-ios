@@ -92,8 +92,7 @@ public final class File: Equatable, Sendable {
                 fileLoader: FileLoader(source: source),
                 fileService: FileService(
                     dependencies: .init(
-                        commandQueue: worker.dependencies.workerService.dependencies.commandQueue,
-                        messageGate: worker.dependencies.workerService.messageGate
+                        commandQueue: worker.dependencies.workerService.dependencies.commandQueue
                     )
                 ),
             ),
@@ -183,11 +182,9 @@ public final class File: Equatable, Sendable {
             RiveLog.debug(tag: .file, "\(logContext) Creating default artboard")
         }
         let commandQueue = worker.dependencies.workerService.dependencies.commandQueue
-        let messageGate = worker.dependencies.workerService.messageGate
         let artboardService = ArtboardService(
             dependencies: .init(
-                commandQueue: commandQueue,
-                messageGate: messageGate
+                commandQueue: commandQueue
             )
         )
         let handle = try await dependencies.fileService.instantiateArtboard(
@@ -215,11 +212,9 @@ public final class File: Equatable, Sendable {
         let logContext = Self.logContext(for: fileHandle)
         RiveLog.debug(tag: .file, "\(logContext) Creating view model instance")
         let commandQueue = worker.dependencies.workerService.dependencies.commandQueue
-        let messageGate = worker.dependencies.workerService.messageGate
         let viewModelInstanceService = ViewModelInstanceService(
             dependencies: .init(
-                commandQueue: commandQueue,
-                messageGate: messageGate
+                commandQueue: commandQueue
             )
         )
         let handle = try await dependencies.fileService.instantiateViewModelInstance(

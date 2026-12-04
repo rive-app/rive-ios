@@ -397,6 +397,21 @@ final class RiveControllerTests: XCTestCase {
     }
 
     @MainActor
+    func test_advance_drainsCommandQueueOncePerFrame() async throws {
+        let fixture = try await makeController(dataBind: .none)
+        let drainsBefore = fixture.commandQueue.processMessagesCalls.count
+
+        _ = fixture.controller.advance(
+            now: 10,
+            isOnscreen: true,
+            drawableSize: CGSize(width: 100, height: 200),
+            scaleProvider: MockScaleProvider()
+        )
+
+        XCTAssertEqual(fixture.commandQueue.processMessagesCalls.count, drainsBefore + 1)
+    }
+
+    @MainActor
     func test_advance_whenSettledAndFirstDraw_returnsConfiguration_andAdvances() async throws {
         let fixture = try await makeController(dataBind: .none)
         await expectSettled(within: fixture)
@@ -2316,14 +2331,14 @@ final class RiveControllerTests: XCTestCase {
         let delegate = delegate ?? MockControllerDelegate()
         let (file, commandQueue, _, _) = await File.mock(fileHandle: 123)
 
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: commandQueue))
         let artboard = Artboard(
             dependencies: .init(artboardService: artboardService),
             artboardHandle: 42,
             sourceFile: file
         )
 
-        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: commandQueue))
         let stateMachine = StateMachine(
             dependencies: .init(stateMachineService: stateMachineService),
             stateMachineHandle: 123,
@@ -2380,8 +2395,7 @@ final class RiveControllerTests: XCTestCase {
     ) -> ViewModelInstance {
         let service = ViewModelInstanceService(
             dependencies: .init(
-                commandQueue: commandQueue,
-                messageGate: CommandQueueMessageGate(driver: commandQueue)
+                commandQueue: commandQueue
             )
         )
         return ViewModelInstance(
@@ -2397,14 +2411,14 @@ final class RiveControllerTests: XCTestCase {
     ) async throws -> SemanticsControllerFixture {
         let (file, commandQueue, _, _) = await File.mock(fileHandle: 123)
 
-        let artboardService = ArtboardService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: commandQueue))
         let artboard = Artboard(
             dependencies: .init(artboardService: artboardService),
             artboardHandle: 42,
             sourceFile: file
         )
 
-        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: commandQueue))
         let stateMachine = StateMachine(
             dependencies: .init(stateMachineService: stateMachineService),
             stateMachineHandle: 123,

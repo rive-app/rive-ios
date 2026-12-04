@@ -14,7 +14,7 @@ class ImageTests: XCTestCase {
     @MainActor
     func test_init_withValidData_succeeds() async throws {
         let commandQueue = MockCommandQueue()
-        let imageService = ImageService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        let imageService = ImageService(dependencies: .init(commandQueue: commandQueue))
         let dependencies = Image.Dependencies(imageService: imageService)
         
         let testData = Data([0x89, 0x50, 0x4E, 0x47])
@@ -42,7 +42,7 @@ class ImageTests: XCTestCase {
     @MainActor
     func test_init_withInvalidData_throwsError() async {
         let commandQueue = MockCommandQueue()
-        let imageService = ImageService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        let imageService = ImageService(dependencies: .init(commandQueue: commandQueue))
         let dependencies = Image.Dependencies(imageService: imageService)
 
         let testData = Data([0x00, 0x01, 0x02, 0x03])
@@ -91,8 +91,7 @@ class ImageTests: XCTestCase {
     func test_deleteImage_whenAlreadyCancelled_throwsImageErrorWithoutEnqueuing() async {
         let commandQueue = MockCommandQueue()
         let service = ImageService(dependencies: .init(
-            commandQueue: commandQueue,
-            messageGate: CommandQueueMessageGate(driver: commandQueue)
+            commandQueue: commandQueue
         ))
         commandQueue.stubDeleteImage { handle, _ in
             service.onRenderImageDeleted(handle, requestID: commandQueue.deleteImageCalls.last!.requestID)
@@ -118,8 +117,7 @@ class ImageTests: XCTestCase {
     func test_decodeImage_whenAlreadyCancelled_throwsImageErrorWithoutEnqueuing() async {
         let commandQueue = MockCommandQueue()
         let service = ImageService(dependencies: .init(
-            commandQueue: commandQueue,
-            messageGate: CommandQueueMessageGate(driver: commandQueue)
+            commandQueue: commandQueue
         ))
         commandQueue.stubDecodeImage { _, listener, requestID in
             listener.onRenderImageDecoded(42, requestID: requestID)
@@ -150,8 +148,7 @@ class ImageTests: XCTestCase {
         for decodeFails in [false, true] {
             let commandQueue = MockCommandQueue()
             let imageService = ImageService(dependencies: .init(
-                commandQueue: commandQueue,
-                messageGate: CommandQueueMessageGate(driver: commandQueue)
+                commandQueue: commandQueue
             ))
             let enteredContinuation = expectation(description: "decode enqueued")
             commandQueue.stubDecodeImage { _, _, _ in
@@ -203,7 +200,7 @@ class ImageTests: XCTestCase {
     @MainActor
     func test_deleteImage_whenCancelled_throwsCancelledError() async throws {
         let commandQueue = MockCommandQueue()
-        let imageService = ImageService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        let imageService = ImageService(dependencies: .init(commandQueue: commandQueue))
 
         let enteredContinuation = expectation(description: "entered continuation")
         commandQueue.stubDeleteImage { handle, _ in
@@ -235,7 +232,7 @@ class ImageTests: XCTestCase {
     @MainActor
     func test_deinit_callsDeleteImage() async throws {
         let commandQueue = MockCommandQueue()
-        let imageService = ImageService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        let imageService = ImageService(dependencies: .init(commandQueue: commandQueue))
         let dependencies = Image.Dependencies(imageService: imageService)
         
         let testData = Data([0x89, 0x50, 0x4E, 0x47])
@@ -282,7 +279,7 @@ class ImageTests: XCTestCase {
     @MainActor
     func test_decodeImage_whenNoHandleIsCreated_doesNotDeleteHandle() async {
         let commandQueue = MockCommandQueue()
-        var service: ImageService? = ImageService(dependencies: .init(commandQueue: commandQueue, messageGate: CommandQueueMessageGate(driver: commandQueue)))
+        var service: ImageService? = ImageService(dependencies: .init(commandQueue: commandQueue))
         weak var releasedService = service
         commandQueue.stubDecodeImage { _, listener, requestID in
             listener.onRenderImageError(0, requestID: requestID, message: "Allocation failed")

@@ -42,8 +42,9 @@ NS_SWIFT_NAME(CommandServerProtocol)
  *
  * This method schedules the command server's processing loop and returns
  * immediately. The loop continuously processes commands from the associated
- * command queue until `disconnect` is called. Calls made while a loop is
- * scheduled or running have no effect.
+ * command queue until `disconnect` is called. Only the first call has any
+ * effect: a server cannot serve again once its command queue has
+ * disconnected.
  *
  * The method may be called from the main thread; it dispatches the blocking
  * processing loop internally. Retain the server until the associated command

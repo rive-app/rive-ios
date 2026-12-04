@@ -10,7 +10,7 @@ import Foundation
 import UIKit
 @testable import RiveRuntime
 
-class MockCommandQueue: CommandQueueProtocol, _CommandQueueMessagePumpDriver {
+class MockCommandQueue: CommandQueueProtocol {
     private(set) var fileHandle: UInt64 = 0
     private(set) var artboardHandle: UInt64 = 0
     private(set) var stateMachineHandle: UInt64 = 0
@@ -24,8 +24,6 @@ class MockCommandQueue: CommandQueueProtocol, _CommandQueueMessagePumpDriver {
     }
 
     private var loadFileStub: ((Data, any FileListener, UInt64) -> UInt64)?
-    private var startStub: (() -> Void)?
-    private var stopStub: (() -> Void)?
     private var disconnectStub: (() -> Void)?
     private var deleteFileStub: ((UInt64, UInt64) -> Void)?
     private var deleteFileListenerStub: ((UInt64) -> Void)?
@@ -86,8 +84,6 @@ class MockCommandQueue: CommandQueueProtocol, _CommandQueueMessagePumpDriver {
     private var unsubscribeStub: ((UInt64, String, RiveViewModelInstanceDataType, UInt64) -> Void)?
 
     private(set) var processMessagesCalls: [ProcessMessagesCall] = []
-    private(set) var startCalls: [StartCall] = []
-    private(set) var stopCalls: [StopCall] = []
     private(set) var disconnectCalls: [DisconnectCall] = []
     private(set) var drawCalls: [DrawCall] = []
     private(set) var loadFileCalls: [LoadFileCall] = []
@@ -233,36 +229,10 @@ class MockCommandQueue: CommandQueueProtocol, _CommandQueueMessagePumpDriver {
         audioListeners.removeAll()
     }
 
-    func stubStart(_ stub: @escaping () -> Void) {
-        startStub = stub
-    }
-    
-    func start() {
-        startCalls.append(StartCall())
-        startStub?()
-    }
-    
-    func stubStop(_ stub: @escaping () -> Void) {
-        stopStub = stub
-    }
-    
-    func stop() {
-        stopCalls.append(StopCall())
-        stopStub?()
-    }
-
     func processMessages() {
         processMessagesCalls.append(ProcessMessagesCall())
     }
 
-    func startMessageProcessing() {
-        start()
-    }
-
-    func stopMessageProcessing() {
-        stop()
-    }
-    
     func stubDisconnect(_ stub: @escaping () -> Void) {
         disconnectStub = stub
     }
@@ -1449,12 +1419,6 @@ extension MockCommandQueue {
     struct ProcessMessagesCall {
     }
 
-    struct StartCall {
-    }
-    
-    struct StopCall {
-    }
-    
     struct DisconnectCall {
     }
     

@@ -18,7 +18,6 @@
 #import "RiveBlobListener.h"
 #import "RiveAudioListener.h"
 #import "RiveAssetDataCopier.h"
-#import "_RiveCommandQueueMessagePumpDriver.h"
 #import <RiveRuntime/RiveRuntime-Swift.h>
 #import "RivePrivateHeaders.h"
 #import "RiveConcurrency_Private.hh"
@@ -77,6 +76,26 @@ NS_ASSUME_NONNULL_BEGIN
 }
 
 @end
+
+/**
+ * Schedules one main-queue drain if the server has posted messages.
+ *
+ * Safe to call from the command server thread. Only scheduling happens here;
+ * listener callbacks are always delivered on the main queue. The source
+ * merges signals that arrive before its handler runs, and drops them once it
+ * has been cancelled.
+ *
+ * @param queue The queue whose pending messages are checked
+ * @param wakeSource The queue's main-queue wake source
+ */
+static void _RiveCommandQueueWakeIfNeeded(
+    rive::CommandQueue* queue, dispatch_source_t wakeSource)
+{
+  if (queue->hasMessages())
+  {
+    dispatch_source_merge_data(wakeSource, 1);
+  }
+}
 
 /// With uint8_t elements and the default allocator, the vector's expected
 /// exceptions are length_error and bad_alloc (including its subclasses).
@@ -2010,10 +2029,17 @@ void _AudioListener::onAudioSourceDeleted(
   NSMutableDictionary<NSNumber*, NSValue*>* _audioListeners;
   /** The next request ID to use when making a request via command queue */
   uint64_t _nextRequestID;
-  /** High-frequency polling source used for processing queued messages */
-  dispatch_source_t _processTimer;
-  /** Whether the process timer is currently armed and ticking */
-  BOOL _isProcessTimerArmed;
+  /**
+   * Coalescing main-queue source the command server signals when it has
+   * posted messages. Assigned once during initialization so the server thread
+   * can read it without synchronization.
+   */
+  dispatch_source_t _wakeSource;
+  /**
+   * Whether disconnect has been requested, after which no command is queued
+   * and no message is delivered. Main-thread only.
+   */
+  BOOL _isDisconnected;
 }
 
 /**
@@ -2049,7 +2075,13 @@ void _AudioListener::onAudioSourceDeleted(
     _blobListeners = [[NSMutableDictionary alloc] init];
     _audioListeners = [[NSMutableDictionary alloc] init];
     _nextRequestID = 0;
-    _isProcessTimerArmed = NO;
+    __weak RiveCommandQueue* weakSelf = self;
+    _wakeSource = dispatch_source_create(
+        DISPATCH_SOURCE_TYPE_DATA_OR, 0, 0, dispatch_get_main_queue());
+    dispatch_source_set_event_handler(_wakeSource, ^{
+      [weakSelf processMessages];
+    });
+    dispatch_resume(_wakeSource);
   }
   return self;
 }
@@ -2059,12 +2091,7 @@ void _AudioListener::onAudioSourceDeleted(
  */
 - (void)dealloc
 {
-  if (_processTimer != nil)
-  {
-    dispatch_source_cancel(_processTimer);
-    _processTimer = nil;
-    _isProcessTimerArmed = NO;
-  }
+  dispatch_source_cancel(_wakeSource);
 
   // Clean up all file listeners
   for (NSValue* listenerValue in _fileListeners.allValues)
@@ -2139,8 +2166,6 @@ void _AudioListener::onAudioSourceDeleted(
   _fontListeners = nil;
   _blobListeners = nil;
   _audioListeners = nil;
-  _processTimer = nil;
-  _isProcessTimerArmed = NO;
 }
 
 - (uint64_t)nextRequestID
@@ -2165,54 +2190,20 @@ void _AudioListener::onAudioSourceDeleted(
 {
   [_RiveMainActor
       assertIsolated:@"Worker calls must be made on the MainActor."];
+  if (_isDisconnected)
+  {
+    return;
+  }
+  _isDisconnected = YES;
+  // Signals merged after cancellation are dropped, so the server may keep
+  // signalling safely while it winds down.
+  dispatch_source_cancel(_wakeSource);
   _commandQueue->disconnect();
 }
 
-- (void)startMessageProcessing
+- (void)_wakeIfNeeded
 {
-  [_RiveMainActor
-      assertIsolated:@"Worker calls must be made on the MainActor."];
-
-  // Create once; this source is armed/disarmed as demand changes.
-  if (_processTimer == nil)
-  {
-    __weak RiveCommandQueue* weakSelf = self;
-    _processTimer = dispatch_source_create(
-        DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
-    dispatch_source_set_event_handler(_processTimer, ^{
-      __strong RiveCommandQueue* strongSelf = weakSelf;
-      if (strongSelf)
-      {
-        [strongSelf processMessages];
-      }
-    });
-
-    // Start in a disarmed state. We arm below when needed.
-    dispatch_source_set_timer(
-        _processTimer, DISPATCH_TIME_FOREVER, DISPATCH_TIME_FOREVER, 0);
-    dispatch_resume(_processTimer);
-  }
-
-  if (_isProcessTimerArmed == NO)
-  {
-    dispatch_source_set_timer(
-        _processTimer, dispatch_time(DISPATCH_TIME_NOW, 0), NSEC_PER_MSEC, 0);
-    _isProcessTimerArmed = YES;
-  }
-}
-
-- (void)stopMessageProcessing
-{
-  [_RiveMainActor
-      assertIsolated:@"Worker calls must be made on the MainActor."];
-
-  // Disarm but keep the source alive to avoid recreate/cancel churn.
-  if (_processTimer && _isProcessTimerArmed)
-  {
-    dispatch_source_set_timer(
-        _processTimer, DISPATCH_TIME_FOREVER, DISPATCH_TIME_FOREVER, 0);
-    _isProcessTimerArmed = NO;
-  }
+  _RiveCommandQueueWakeIfNeeded(_commandQueue.get(), _wakeSource);
 }
 
 #pragma mark - File
@@ -2241,7 +2232,7 @@ void _AudioListener::onAudioSourceDeleted(
            requestID:(uint64_t)requestID
 {
   id<RiveAssetDataCopier> copier = _assetDataCopier;
-  return [self executeCommandWithReturn:^uint64_t {
+  return [self _executeCommandExpectingReplyWithReturn:^uint64_t {
     std::vector<uint8_t> fileBytes;
     if (NSString* error = copyAssetData(copier, data, fileBytes))
     {
@@ -2283,7 +2274,7 @@ void _AudioListener::onAudioSourceDeleted(
  */
 - (void)deleteFile:(uint64_t)file requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::FileHandle>(file);
     self->_commandQueue->deleteFile(handle, requestID);
   }];
@@ -2305,7 +2296,7 @@ void _AudioListener::onAudioSourceDeleted(
 
 - (void)requestArtboardNames:(uint64_t)fileHandle requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::FileHandle>(fileHandle);
     self->_commandQueue->requestArtboardNames(handle, requestID);
   }];
@@ -2313,7 +2304,7 @@ void _AudioListener::onAudioSourceDeleted(
 
 - (void)requestViewModelNames:(uint64_t)fileHandle requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::FileHandle>(fileHandle);
     self->_commandQueue->requestViewModelNames(handle, requestID);
   }];
@@ -2322,7 +2313,7 @@ void _AudioListener::onAudioSourceDeleted(
 - (void)requestGlobalViewModelNames:(uint64_t)fileHandle
                           requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::FileHandle>(fileHandle);
     self->_commandQueue->requestGlobalViewModelNames(handle, requestID);
   }];
@@ -2330,7 +2321,7 @@ void _AudioListener::onAudioSourceDeleted(
 
 - (void)requestViewModelEnums:(uint64_t)fileHandle requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::FileHandle>(fileHandle);
     self->_commandQueue->requestViewModelEnums(handle, requestID);
   }];
@@ -2340,7 +2331,7 @@ void _AudioListener::onAudioSourceDeleted(
                         viewModelName:(NSString*)viewModelName
                             requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::FileHandle>(fileHandle);
     auto stdName = std::string([viewModelName UTF8String]);
     self->_commandQueue->requestViewModelInstanceNames(
@@ -2352,7 +2343,7 @@ void _AudioListener::onAudioSourceDeleted(
                               viewModelName:(NSString*)viewModelName
                                   requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::FileHandle>(fileHandle);
     auto stdName = std::string([viewModelName UTF8String]);
     self->_commandQueue->requestViewModelPropertyDefinitions(
@@ -2362,7 +2353,7 @@ void _AudioListener::onAudioSourceDeleted(
 
 - (void)requestFileAssets:(uint64_t)fileHandle requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::FileHandle>(fileHandle);
     self->_commandQueue->requestFileAssets(handle, requestID);
   }];
@@ -2372,7 +2363,7 @@ void _AudioListener::onAudioSourceDeleted(
                                  observer:(id<RiveArtboardListener>)observer
                                 requestID:(uint64_t)requestID
 {
-  return [self executeCommandWithReturn:^uint64_t {
+  return [self _executeCommandExpectingReplyWithReturn:^uint64_t {
     // Create a new listener for this specific observer
     auto listener = std::make_unique<_ArtboardListener>(observer);
 
@@ -2395,7 +2386,7 @@ void _AudioListener::onAudioSourceDeleted(
                        observer:(id<RiveArtboardListener>)observer
                       requestID:(uint64_t)requestID
 {
-  return [self executeCommandWithReturn:^uint64_t {
+  return [self _executeCommandExpectingReplyWithReturn:^uint64_t {
     // Create a new listener for this specific observer
     auto listener = std::make_unique<_ArtboardListener>(observer);
 
@@ -2418,7 +2409,7 @@ void _AudioListener::onAudioSourceDeleted(
 
 - (void)deleteArtboard:(uint64_t)artboard requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::ArtboardHandle>(artboard);
     self->_commandQueue->deleteArtboard(handle, requestID);
   }];
@@ -2472,7 +2463,7 @@ void _AudioListener::onAudioSourceDeleted(
 - (void)requestArtboardVolume:(uint64_t)artboardHandle
                     requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::ArtboardHandle>(artboardHandle);
     self->_commandQueue->requestArtboardVolume(handle, requestID);
   }];
@@ -2481,7 +2472,7 @@ void _AudioListener::onAudioSourceDeleted(
 - (void)requestArtboardSize:(uint64_t)artboardHandle
                   requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::ArtboardHandle>(artboardHandle);
     self->_commandQueue->requestArtboardSize(handle, requestID);
   }];
@@ -2490,7 +2481,7 @@ void _AudioListener::onAudioSourceDeleted(
 - (void)requestStateMachineNames:(uint64_t)artboardHandle
                        requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::ArtboardHandle>(artboardHandle);
     self->_commandQueue->requestStateMachineNames(handle, requestID);
   }];
@@ -2500,7 +2491,7 @@ void _AudioListener::onAudioSourceDeleted(
                            fromFile:(uint64_t)fileHandle
                           requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto artboard = reinterpret_cast<rive::ArtboardHandle>(artboardHandle);
     auto file = reinterpret_cast<rive::FileHandle>(fileHandle);
     self->_commandQueue->requestDefaultViewModelInfo(artboard, file, requestID);
@@ -2512,7 +2503,7 @@ void _AudioListener::onAudioSourceDeleted(
                                  observer:(id<RiveStateMachineListener>)observer
                                 requestID:(uint64_t)requestID
 {
-  return [self executeCommandWithReturn:^uint64_t {
+  return [self _executeCommandExpectingReplyWithReturn:^uint64_t {
     auto listener = std::make_unique<_StateMachineListener>(observer);
     auto handle = reinterpret_cast<rive::ArtboardHandle>(artboardHandle);
     rive::StateMachineHandle
@@ -2536,7 +2527,7 @@ void _AudioListener::onAudioSourceDeleted(
                            observer:(id<RiveStateMachineListener>)observer
                           requestID:(uint64_t)requestID
 {
-  return [self executeCommandWithReturn:^uint64_t {
+  return [self _executeCommandExpectingReplyWithReturn:^uint64_t {
     auto listener = std::make_unique<_StateMachineListener>(observer);
     auto handle = reinterpret_cast<rive::ArtboardHandle>(artboardHandle);
     auto stdName = std::string([name UTF8String]);
@@ -2557,7 +2548,7 @@ void _AudioListener::onAudioSourceDeleted(
                          by:(NSTimeInterval)time
                   requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::StateMachineHandle>(
         stateMachineHandle);
     self->_commandQueue->advanceStateMachine(handle, float(time), requestID);
@@ -2567,7 +2558,7 @@ void _AudioListener::onAudioSourceDeleted(
 - (void)deleteStateMachine:(uint64_t)stateMachineHandle
                  requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::StateMachineHandle>(
         stateMachineHandle);
     self->_commandQueue->deleteStateMachine(handle, requestID);
@@ -2691,7 +2682,7 @@ void _AudioListener::onAudioSourceDeleted(
                          observer:(id<RiveViewModelInstanceListener>)observer
                         requestID:(uint64_t)requestID
 {
-  return [self executeCommandWithReturn:^uint64_t {
+  return [self _executeCommandExpectingReplyWithReturn:^uint64_t {
     auto listener = std::make_unique<_ViewModelInstanceListener>(observer);
     auto smHandle = reinterpret_cast<rive::StateMachineHandle>(
         stateMachineHandle);
@@ -2728,7 +2719,7 @@ void _AudioListener::onAudioSourceDeleted(
                            observer:(id<RiveViewModelInstanceListener>)observer
                           requestID:(uint64_t)requestID
 {
-  return [self executeCommandWithReturn:^uint64_t {
+  return [self _executeCommandExpectingReplyWithReturn:^uint64_t {
     auto listener = std::make_unique<_ViewModelInstanceListener>(observer);
     auto smHandle = reinterpret_cast<rive::StateMachineHandle>(
         stateMachineHandle);
@@ -2759,7 +2750,7 @@ void _AudioListener::onAudioSourceDeleted(
 - (void)requestHasFocusNodes:(uint64_t)stateMachineHandle
                    requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::StateMachineHandle>(
         stateMachineHandle);
     self->_commandQueue->requestHasFocusNodes(handle, requestID);
@@ -2778,11 +2769,27 @@ void _AudioListener::onAudioSourceDeleted(
 - (void)requestFocusState:(uint64_t)stateMachineHandle
                 requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::StateMachineHandle>(
         stateMachineHandle);
     self->_commandQueue->requestFocusState(handle, requestID);
   }];
+}
+
+/**
+ * The result of a synchronized focus traversal on a disconnected queue: focus
+ * did not move and nothing is focused. A synchronized call blocks until the
+ * server answers, and no server answers a disconnected queue.
+ *
+ * @return A traversal result reporting no movement and no focus
+ */
+- (RiveCommandQueueFocusTraversalResult*)_focusTraversalResultWhenDisconnected
+{
+  RiveCommandQueueFocusState* state = [[RiveCommandQueueFocusState alloc]
+          initWithHasFocus:NO
+      expectsKeyboardInput:NO];
+  return [[RiveCommandQueueFocusTraversalResult alloc] initWithMoved:NO
+                                                          focusState:state];
 }
 
 - (RiveCommandQueueFocusTraversalResult*)focusNextWithResultSynchronized:
@@ -2790,6 +2797,10 @@ void _AudioListener::onAudioSourceDeleted(
 {
   [_RiveMainActor
       assertIsolated:@"Worker calls must be made on the MainActor."];
+  if (_isDisconnected)
+  {
+    return [self _focusTraversalResultWhenDisconnected];
+  }
   auto handle = reinterpret_cast<rive::StateMachineHandle>(stateMachineHandle);
   const auto result = _commandQueue->focusNextWithResultSynchronized(handle);
   RiveCommandQueueFocusState* state = [[RiveCommandQueueFocusState alloc]
@@ -2805,6 +2816,10 @@ void _AudioListener::onAudioSourceDeleted(
 {
   [_RiveMainActor
       assertIsolated:@"Worker calls must be made on the MainActor."];
+  if (_isDisconnected)
+  {
+    return [self _focusTraversalResultWhenDisconnected];
+  }
   auto handle = reinterpret_cast<rive::StateMachineHandle>(stateMachineHandle);
   const auto result = _commandQueue->focusPreviousWithResultSynchronized(
       handle);
@@ -2824,6 +2839,12 @@ void _AudioListener::onAudioSourceDeleted(
 {
   [_RiveMainActor
       assertIsolated:@"Worker calls must be made on the MainActor."];
+  // A synchronized call blocks until the server answers, and no server
+  // answers a disconnected queue.
+  if (_isDisconnected)
+  {
+    return NO;
+  }
   auto cppKey = RiveCommandQueueKeyToCpp(key);
   if (!cppKey)
     return NO;
@@ -2841,6 +2862,10 @@ void _AudioListener::onAudioSourceDeleted(
 {
   [_RiveMainActor
       assertIsolated:@"Worker calls must be made on the MainActor."];
+  if (_isDisconnected)
+  {
+    return NO;
+  }
   auto cppDirection = RiveCommandQueueFocusDirectionToCpp(direction);
   if (!cppDirection)
     return NO;
@@ -2867,7 +2892,7 @@ void _AudioListener::onAudioSourceDeleted(
                 viewBounds:(CGSize)viewBounds
                  requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::StateMachineHandle>(
         stateMachineHandle);
     self->_commandQueue->drainSemanticsDiff(
@@ -2931,10 +2956,20 @@ void _AudioListener::onAudioSourceDeleted(
   [self executeCommand:^{
     auto key = reinterpret_cast<rive::DrawKey>(drawKey);
     void (^blockCopy)(void*) = [callback copy];
+    // Draws run at the end of a server batch, after every command in it has
+    // posted its reply. A reply's own signal can miss that batch: the request
+    // and its signal are queued separately, and the server can close the
+    // batch between them. Signal before drawing so such a reply reaches the
+    // main queue while the draw is in progress instead of after it. The raw
+    // queue pointer is safe: the queue owns this callback until the server
+    // runs it.
+    rive::CommandQueue* queue = self->_commandQueue.get();
+    dispatch_source_t wakeSource = self->_wakeSource;
     self->_commandQueue->draw(
         key,
-        [key,
-         blockCopy](rive::DrawKey drawKey, rive::CommandServer* commandServer) {
+        [blockCopy, queue, wakeSource](
+            rive::DrawKey drawKey, rive::CommandServer* commandServer) {
+          _RiveCommandQueueWakeIfNeeded(queue, wakeSource);
           blockCopy(static_cast<void*>(commandServer));
         });
   }];
@@ -2951,7 +2986,7 @@ void _AudioListener::onAudioSourceDeleted(
                                            observer
                                   requestID:(uint64_t)requestID
 {
-  return [self executeCommandWithReturn:^uint64_t {
+  return [self _executeCommandExpectingReplyWithReturn:^uint64_t {
     // Create a new listener for this specific observer
     auto listener = std::make_unique<_ViewModelInstanceListener>(observer);
 
@@ -2979,7 +3014,7 @@ void _AudioListener::onAudioSourceDeleted(
                                      observer
                             requestID:(uint64_t)requestID
 {
-  return [self executeCommandWithReturn:^uint64_t {
+  return [self _executeCommandExpectingReplyWithReturn:^uint64_t {
     // Create a new listener for this specific observer
     auto listener = std::make_unique<_ViewModelInstanceListener>(observer);
 
@@ -3009,7 +3044,7 @@ void _AudioListener::onAudioSourceDeleted(
                                              observer
                                     requestID:(uint64_t)requestID
 {
-  return [self executeCommandWithReturn:^uint64_t {
+  return [self _executeCommandExpectingReplyWithReturn:^uint64_t {
     // Create a new listener for this specific observer
     auto listener = std::make_unique<_ViewModelInstanceListener>(observer);
 
@@ -3037,7 +3072,7 @@ void _AudioListener::onAudioSourceDeleted(
                                        observer
                               requestID:(uint64_t)requestID
 {
-  return [self executeCommandWithReturn:^uint64_t {
+  return [self _executeCommandExpectingReplyWithReturn:^uint64_t {
     // Create a new listener for this specific observer
     auto listener = std::make_unique<_ViewModelInstanceListener>(observer);
 
@@ -3066,7 +3101,7 @@ void _AudioListener::onAudioSourceDeleted(
                                         observer
                                requestID:(uint64_t)requestID
 {
-  return [self executeCommandWithReturn:^uint64_t {
+  return [self _executeCommandExpectingReplyWithReturn:^uint64_t {
     auto listener = std::make_unique<_ViewModelInstanceListener>(observer);
 
     auto stdInstanceName = std::string([instanceName UTF8String]);
@@ -3094,7 +3129,7 @@ void _AudioListener::onAudioSourceDeleted(
                                         observer
                                requestID:(uint64_t)requestID
 {
-  return [self executeCommandWithReturn:^uint64_t {
+  return [self _executeCommandExpectingReplyWithReturn:^uint64_t {
     auto listener = std::make_unique<_ViewModelInstanceListener>(observer);
 
     auto stdViewModelName = std::string([viewModelName UTF8String]);
@@ -3119,7 +3154,7 @@ void _AudioListener::onAudioSourceDeleted(
                                   path:(NSString*)path
                              requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::ViewModelInstanceHandle>(
         viewModelInstanceHandle);
     auto stdPath = std::string([path UTF8String]);
@@ -3132,7 +3167,7 @@ void _AudioListener::onAudioSourceDeleted(
                                   path:(NSString*)path
                              requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::ViewModelInstanceHandle>(
         viewModelInstanceHandle);
     auto stdPath = std::string([path UTF8String]);
@@ -3145,7 +3180,7 @@ void _AudioListener::onAudioSourceDeleted(
                                 path:(NSString*)path
                            requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::ViewModelInstanceHandle>(
         viewModelInstanceHandle);
     auto stdPath = std::string([path UTF8String]);
@@ -3158,7 +3193,7 @@ void _AudioListener::onAudioSourceDeleted(
                                  path:(NSString*)path
                             requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::ViewModelInstanceHandle>(
         viewModelInstanceHandle);
     auto stdPath = std::string([path UTF8String]);
@@ -3171,7 +3206,7 @@ void _AudioListener::onAudioSourceDeleted(
                                 path:(NSString*)path
                            requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::ViewModelInstanceHandle>(
         viewModelInstanceHandle);
     auto stdPath = std::string([path UTF8String]);
@@ -3184,7 +3219,7 @@ void _AudioListener::onAudioSourceDeleted(
                                     path:(NSString*)path
                                requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::ViewModelInstanceHandle>(
         viewModelInstanceHandle);
     auto stdPath = std::string([path UTF8String]);
@@ -3196,7 +3231,7 @@ void _AudioListener::onAudioSourceDeleted(
 - (void)requestViewModelInstanceViewModelName:(uint64_t)viewModelInstanceHandle
                                     requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::ViewModelInstanceHandle>(
         viewModelInstanceHandle);
     self->_commandQueue->requestViewModelInstanceViewModelName(
@@ -3207,7 +3242,7 @@ void _AudioListener::onAudioSourceDeleted(
 - (void)requestViewModelInstanceName:(uint64_t)viewModelInstanceHandle
                            requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::ViewModelInstanceHandle>(
         viewModelInstanceHandle);
     self->_commandQueue->requestViewModelInstanceName(handle, requestID);
@@ -3377,7 +3412,7 @@ void _AudioListener::onAudioSourceDeleted(
 - (void)deleteViewModelInstance:(uint64_t)viewModelInstance
                       requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::ViewModelInstanceHandle>(
         viewModelInstance);
     self->_commandQueue->deleteViewModelInstance(handle, requestID);
@@ -3442,7 +3477,7 @@ void _AudioListener::onAudioSourceDeleted(
               requestID:(uint64_t)requestID
 {
   id<RiveAssetDataCopier> copier = _assetDataCopier;
-  return [self executeCommandWithReturn:^uint64_t {
+  return [self _executeCommandExpectingReplyWithReturn:^uint64_t {
     std::vector<uint8_t> imageBytes;
     if (NSString* error = copyAssetData(copier, data, imageBytes))
     {
@@ -3465,7 +3500,7 @@ void _AudioListener::onAudioSourceDeleted(
 
 - (void)deleteImage:(uint64_t)renderImage requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::RenderImageHandle>(renderImage);
     self->_commandQueue->deleteImage(handle, requestID);
   }];
@@ -3511,7 +3546,7 @@ void _AudioListener::onAudioSourceDeleted(
              requestID:(uint64_t)requestID
 {
   id<RiveAssetDataCopier> copier = _assetDataCopier;
-  return [self executeCommandWithReturn:^uint64_t {
+  return [self _executeCommandExpectingReplyWithReturn:^uint64_t {
     std::vector<uint8_t> blobBytes;
     if (NSString* error = copyAssetData(copier, data, blobBytes))
     {
@@ -3534,7 +3569,7 @@ void _AudioListener::onAudioSourceDeleted(
 
 - (void)deleteBlob:(uint64_t)blob requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::BlobAssetHandle>(blob);
     self->_commandQueue->deleteBlob(handle, requestID);
   }];
@@ -3561,7 +3596,7 @@ void _AudioListener::onAudioSourceDeleted(
              requestID:(uint64_t)requestID
 {
   id<RiveAssetDataCopier> copier = _assetDataCopier;
-  return [self executeCommandWithReturn:^uint64_t {
+  return [self _executeCommandExpectingReplyWithReturn:^uint64_t {
     std::vector<uint8_t> fontBytes;
     if (NSString* error = copyAssetData(copier, data, fontBytes))
     {
@@ -3591,7 +3626,7 @@ void _AudioListener::onAudioSourceDeleted(
                 listener:(id<RiveFontListener>)listener
                requestID:(uint64_t)requestID
 {
-  return [self executeCommandWithReturn:^uint64_t {
+  return [self _executeCommandExpectingReplyWithReturn:^uint64_t {
     auto fontListener = std::make_unique<_FontListener>(listener);
     auto riveFont = [RiveFont fontFromNativeFont:font useSystemShaper:YES];
 
@@ -3608,7 +3643,7 @@ void _AudioListener::onAudioSourceDeleted(
 
 - (void)deleteFont:(uint64_t)font requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::FontHandle>(font);
     self->_commandQueue->deleteFont(handle, requestID);
   }];
@@ -3654,7 +3689,7 @@ void _AudioListener::onAudioSourceDeleted(
               requestID:(uint64_t)requestID
 {
   id<RiveAssetDataCopier> copier = _assetDataCopier;
-  return [self executeCommandWithReturn:^uint64_t {
+  return [self _executeCommandExpectingReplyWithReturn:^uint64_t {
     std::vector<uint8_t> audioBytes;
     if (NSString* error = copyAssetData(copier, data, audioBytes))
     {
@@ -3677,7 +3712,7 @@ void _AudioListener::onAudioSourceDeleted(
 
 - (void)deleteAudio:(uint64_t)audio requestID:(uint64_t)requestID
 {
-  [self executeCommand:^{
+  [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::AudioSourceHandle>(audio);
     self->_commandQueue->deleteAudio(handle, requestID);
   }];
@@ -3722,7 +3757,7 @@ void _AudioListener::onAudioSourceDeleted(
                             observer:(id<RiveViewModelInstanceListener>)observer
                            requestID:(uint64_t)requestID
 {
-  return [self executeCommandWithReturn:^uint64_t {
+  return [self _executeCommandExpectingReplyWithReturn:^uint64_t {
     // Create a new listener for this specific observer
     auto listener = std::make_unique<_ViewModelInstanceListener>(observer);
 
@@ -3749,7 +3784,7 @@ void _AudioListener::onAudioSourceDeleted(
                           observer:(id<RiveViewModelInstanceListener>)observer
                          requestID:(uint64_t)requestID
 {
-  return [self executeCommandWithReturn:^uint64_t {
+  return [self _executeCommandExpectingReplyWithReturn:^uint64_t {
     auto listener = std::make_unique<_ViewModelInstanceListener>(observer);
 
     auto stdPath = std::string([path UTF8String]);
@@ -3862,12 +3897,14 @@ void _AudioListener::onAudioSourceDeleted(
 }
 
 /**
- * Executes a command block with proper setup and teardown.
+ * Asserts main-actor isolation, then executes a command block.
  *
- * This helper method ensures that all commands follow the same pattern:
- * - Assert MainActor isolation
- * - Start processing
- * - Execute the command block
+ * Use only for commands that post no reply on success. A command whose reply
+ * a caller waits for must use _executeCommandExpectingReply: instead, or that
+ * reply waits for every later command in its server batch.
+ *
+ * Does nothing once the queue has disconnected: no server will run the
+ * command, so queueing it would only hold on to what it captured.
  *
  * @param commandBlock The block containing the command logic to execute
  */
@@ -3875,45 +3912,117 @@ void _AudioListener::onAudioSourceDeleted(
 {
   [_RiveMainActor
       assertIsolated:@"Worker calls must be made on the MainActor."];
+  if (_isDisconnected)
+  {
+    return;
+  }
 
   commandBlock();
 }
 
 /**
- * Executes a command block with proper setup and teardown, returning a value.
+ * Asserts main-actor isolation, then executes a command block and returns its
+ * result.
  *
- * This helper method ensures that all commands follow the same pattern:
- * - Assert MainActor isolation
- * - Start processing
- * - Execute the command block
- * - Return the result
+ * Use only for commands that post no reply on success; see executeCommand:.
  *
  * @param commandBlock The block containing the command logic to execute
- * @return The result from the command block
+ * @return The result from the command block, or 0 (the null handle) once the
+ *         queue has disconnected, when the block is not run
  */
 - (uint64_t)executeCommandWithReturn:(uint64_t (^)(void))commandBlock
 {
   [_RiveMainActor
       assertIsolated:@"Worker calls must be made on the MainActor."];
+  if (_isDisconnected)
+  {
+    return 0;
+  }
 
-  uint64_t result = commandBlock();
+  return commandBlock();
+}
 
+/**
+ * Queues an in-order signal on the server directly after the command just
+ * queued.
+ *
+ * The server otherwise only signals once a batch ends, so a reply would wait
+ * for every command after it in the same batch, however slow. The signal runs
+ * as soon as the server has finished the preceding command, and delivers its
+ * reply while the server moves on. The raw queue pointer is safe: the queue
+ * owns this callback until the server runs it.
+ *
+ * For example, three images of about 40 ms each, decoded at once. The first
+ * forms its own batch; the other two are queued while it decodes, so they
+ * share the next one:
+ *
+ *   Without the signal        With the signal
+ *   decode B                  decode B
+ *   decode C                  signal   <- B delivered at ~80 ms
+ *   (batch ends, signal)      decode C
+ *                             signal   <- C delivered at ~120 ms
+ *
+ * Without it, B's reply waits for C and both arrive at ~120 ms.
+ *
+ * Does nothing once the queue has disconnected, like the commands it follows.
+ */
+- (void)_enqueueWake
+{
+  if (_isDisconnected)
+  {
+    return;
+  }
+  rive::CommandQueue* queue = _commandQueue.get();
+  dispatch_source_t wakeSource = _wakeSource;
+  _commandQueue->runOnce([queue, wakeSource](rive::CommandServer*) {
+    _RiveCommandQueueWakeIfNeeded(queue, wakeSource);
+  });
+}
+
+/**
+ * Executes a command whose server-side handling posts a reply on success,
+ * then queues a signal so that reply is delivered as soon as it is posted.
+ *
+ * @param commandBlock The block containing the command logic to execute
+ */
+- (void)_executeCommandExpectingReply:(void (^)(void))commandBlock
+{
+  [self executeCommand:commandBlock];
+  [self _enqueueWake];
+}
+
+/**
+ * Executes a command whose server-side handling posts a reply on success and
+ * returns its result, then queues a signal so that reply is delivered as soon
+ * as it is posted.
+ *
+ * @param commandBlock The block containing the command logic to execute
+ * @return The result from the command block
+ */
+- (uint64_t)_executeCommandExpectingReplyWithReturn:
+    (uint64_t (^)(void))commandBlock
+{
+  uint64_t result = [self executeCommandWithReturn:commandBlock];
+  [self _enqueueWake];
   return result;
 }
 
 /**
- * Processes pending messages in the command queue.
- *
- * This method is called periodically to process any pending commands in the
- * C++ command queue. It ensures that file loading, artboard instantiation,
- * and other operations are completed in a timely manner.
- *
- * The method is invoked by the polling timer on the main queue to ensure
- * thread safety and proper integration with the UI system.
+ * Synchronously delivers every message the command server has posted. See
+ * the protocol declaration for when this runs. The queue keeps itself alive
+ * for the duration of the drain.
  */
 - (void)processMessages
 {
-  // Process messages directly since we're already on the main queue
+  if (_isDisconnected)
+  {
+    return;
+  }
+  // A listener called from this drain can disconnect and release every other
+  // reference to this queue, after which the server thread drops its own.
+  // Deallocating here would free the listeners and the C++ queue mid-drain,
+  // so hold a reference until the drain returns.
+  NS_VALID_UNTIL_END_OF_SCOPE RiveCommandQueue* strongSelf = self;
   _commandQueue->processMessages();
 }
 

@@ -1419,8 +1419,7 @@ private final class FocusControllerFixture {
         let commandQueue = MockCommandQueue()
         let service = StateMachineService(
             dependencies: .init(
-                commandQueue: commandQueue,
-                messageGate: CommandQueueMessageGate(driver: commandQueue)
+                commandQueue: commandQueue
             )
         )
         let stateMachine = StateMachine(
