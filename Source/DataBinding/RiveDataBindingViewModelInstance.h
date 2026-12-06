@@ -144,10 +144,11 @@ DEPRECATED_MSG_ATTRIBUTE(
 /// - Parameters:
 ///   - path: The path to the view model property to replace.
 ///   - instance: The instance to replace the view model property at `path`
-///   with.
+///   with. It may be an instance of any view model, not only the one the
+///   property was defined with.
 ///
 /// - Returns: `true` if the view model instance was replaced, otherwise
-/// `false`.
+/// `false`, such as when `path` does not refer to a view model property.
 - (BOOL)setViewModelInstancePropertyFromPath:(NSString*)path
                                   toInstance:(RiveDataBindingViewModelInstance*)
                                                  instance

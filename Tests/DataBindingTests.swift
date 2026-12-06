@@ -447,11 +447,23 @@ class DataBindingTests: XCTestCase {
         )
     }
 
-    func test_viewModelInstance_replace_withIncorrectInstance_returnsFalse() throws {
+    func test_viewModelInstance_replace_withInstanceOfAnotherViewModel_setsNewInstance() throws {
         let instance = file.viewModelNamed("Test")!.createDefaultInstance()!
         let replacement = file.viewModelNamed("Default")!.createInstance()!
         let replaced = instance.setViewModelInstanceProperty(fromPath: "Nested", to: replacement)
-        XCTAssertFalse(replaced)
+        XCTAssertTrue(replaced)
+        XCTAssertIdentical(
+            instance.viewModelInstanceProperty(fromPath: "Nested"),
+            replacement
+        )
+    }
+
+    func test_viewModelInstance_replace_withInvalidPath_returnsFalse() throws {
+        let instance = file.viewModelNamed("Test")!.createDefaultInstance()!
+        let replacement = file.viewModelNamed("Nested")!.createInstance()!
+        // A missing name, and a property that does not hold a view model.
+        XCTAssertFalse(instance.setViewModelInstanceProperty(fromPath: "404", to: replacement))
+        XCTAssertFalse(instance.setViewModelInstanceProperty(fromPath: "String", to: replacement))
     }
 
     // MARK: Trigger
