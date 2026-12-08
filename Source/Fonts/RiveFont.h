@@ -22,9 +22,12 @@ typedef NS_ENUM(NSInteger, RiveFontStyleWeight) {
   RiveFontStyleWeightBold = 700,
   RiveFontStyleWeightHeavy = 800,
   RiveFontStyleWeightBlack = 900
-};
+} DEPRECATED_MSG_ATTRIBUTE("Use Rive.fontFallback; requests provide a "
+                           "Rive.FontFallback.Weight.");
 
 /// An object that represents the styling of a font.
+DEPRECATED_MSG_ATTRIBUTE("Use Rive.fontFallback; a custom resolver receives a "
+                         "Rive.FontFallback.Request.")
 @interface RiveFontStyle : NSObject <NSCopying>
 /// The weight of the font. See `RiveFontStyleWeight` for possible values.
 /// This value is computed by rounding `rawWeight` to the nearest hundredth.
@@ -48,21 +51,38 @@ typedef NS_ENUM(NSInteger, RiveFontStyleWeight) {
 @protocol RiveFallbackFontProvider;
 
 typedef NSArray<id<RiveFallbackFontProvider>>* _Nonnull (
-    ^RiveFallbackFontsCallback)(RiveFontStyle*);
+    ^RiveFallbackFontsCallback)(RiveFontStyle*)
+    DEPRECATED_MSG_ATTRIBUTE(
+        "Use Rive.fontFallback with Rive.FontFallback.custom(_:).");
 
 @interface RiveFont : NSObject
 /// An array of font descriptors to attempt to use when text being rendererd by
 /// Rive uses a font that is missing a glyph. The fonts will be tried in the
 /// order in which they are added to the array.
-/// - Note: If unset, the default fallback is a default system font, with
-/// regular font weight.
+/// - Note: If assigned an empty array, the fallback is a default system font,
+/// with regular font weight.
+///
+/// Until the application assigns this property or `fallbackFontsCallback`,
+/// fallback is automatic, as with `Rive.FontFallback.automatic`. Once either
+/// is assigned, these settings choose fallback fonts until the application
+/// assigns a policy to `Rive.fontFallback`. While a policy is assigned,
+/// changes to these settings don't affect rendering.
 @property(class, copy, nonnull)
-    NSArray<id<RiveFallbackFontProvider>>* fallbackFonts;
+    NSArray<id<RiveFallbackFontProvider>>* fallbackFonts
+        DEPRECATED_MSG_ATTRIBUTE(
+            "Use Rive.fontFallback to configure fallback for rendering.");
 /// A block that requests fallback font providers, given a font style.
 /// This way, different fallback fonts can be used depending on the styling
 /// of the font at draw-time (e.g weight).
+///
+/// Until the application assigns this property or `fallbackFonts`, fallback is
+/// automatic, as with `Rive.FontFallback.automatic`. Once either is assigned,
+/// these settings choose fallback fonts until the application assigns a policy
+/// to `Rive.fontFallback`. While a policy is assigned, changes to these
+/// settings don't affect rendering.
 @property(class, nonatomic, copy, nonnull)
-    RiveFallbackFontsCallback fallbackFontsCallback;
+    RiveFallbackFontsCallback fallbackFontsCallback DEPRECATED_MSG_ATTRIBUTE(
+        "Use Rive.fontFallback to configure fallback for rendering.");
 @end
 
 NS_ASSUME_NONNULL_END

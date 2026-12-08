@@ -25,6 +25,7 @@ private typealias RiveNativeFontWidth = RiveNativeFont.Width
 
 extension RiveNativeFontDesign {
     /// Initializes a SystemDesign, 1:1 mapped from a `RiveFontDescriptionSystemDesign`
+    @available(*, deprecated, message: "Converts the deprecated RiveFallbackFontDescriptorDesign.")
     init(_ design: RiveFallbackFontDescriptorDesign) {
         switch design {
         case .default: self.init(rawValue: Self.default.rawValue)
@@ -37,6 +38,7 @@ extension RiveNativeFontDesign {
 
 extension RiveNativeFontWeight {
     /// Initializes a Weight, 1:1 mapped from a `RiveFallbackFontDescriptionWeight`
+    @available(*, deprecated, message: "Converts the deprecated RiveFallbackFontDescriptorWeight.")
     init(_ weight: RiveFallbackFontDescriptorWeight) {
         switch weight {
         case .ultraLight: self.init(rawValue: Self.ultraLight.rawValue)
@@ -70,6 +72,7 @@ extension RiveNativeFontWeight {
 @available(iOS 16, macOS 13, *)
 extension RiveNativeFontWidth {
     /// Initialized a Width, 1:1 mapped from a `RiveFallbackFontDescriptorWeight`
+    @available(*, deprecated, message: "Converts the deprecated RiveFallbackFontDescriptorWidth.")
     init(_ width: RiveFallbackFontDescriptorWidth) {
         switch width {
         case .compressed: self.init(rawValue: Self.compressed.rawValue)
@@ -80,6 +83,7 @@ extension RiveNativeFontWidth {
     }
 }
 
+@available(*, deprecated, message: "Use Rive.FontFallback.Source.system(_:) with Rive.fontFallback.")
 extension RiveFallbackFontDescriptor: RiveFallbackFontProvider {
     /// The default font size to use when generating a system font. Due to how Rive renders text, this value
     /// is essentially unused, and the font drawn will be sized to match the text run.
@@ -134,6 +138,7 @@ extension RiveFallbackFontDescriptor: RiveFallbackFontProvider {
 
 // Allows UIFont/NSFont to be used as a provider for fallback fonts,
 // in addition to RiveFallbackFontDescriptor.
+@available(*, deprecated, message: "Use Rive.FontFallback.Source.font(_:) with Rive.fontFallback.")
 @objc extension RiveNativeFont: RiveFallbackFontProvider {
     /// The native font returned that can be used as a fallback font. In this instance, the native font itself can be used.
     public var fallbackFont: RiveNativeFont {

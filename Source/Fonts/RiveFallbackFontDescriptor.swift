@@ -10,6 +10,7 @@ import Foundation
 import SwiftUI
 
 /// An enumeration of system design values available when creating a font based on a (system) font.
+@available(*, deprecated, message: "Use Rive.FontFallback.Design.")
 @objc public enum RiveFallbackFontDescriptorDesign: Int {
     /// Defaults to the iOS (system) font design; sans-serif on the latest versions of iOS.
     case `default` = 0
@@ -22,6 +23,7 @@ import SwiftUI
 }
 
 /// An enuimeration of font weight values available when creating a font based on a (system) font.
+@available(*, deprecated, message: "Use Rive.FontFallback.Weight.")
 @objc public enum RiveFallbackFontDescriptorWeight: Int {
     /// The ultra-light font weight.
     case ultraLight = 0
@@ -43,6 +45,7 @@ import SwiftUI
     case black = 8
 }
 
+@available(*, deprecated, message: "Use Rive.FontFallback.Width.")
 @objc public enum RiveFallbackFontDescriptorWidth: Int {
     /// A width that compresses a font.
     case compressed = 0
@@ -66,6 +69,7 @@ import SwiftUI
 }
 
 /// A type that represents the description of a font, based on a system font.
+@available(*, deprecated, message: "Use Rive.FontFallback.Source.system(_:) with Rive.fontFallback.")
 @objc public class RiveFallbackFontDescriptor: NSObject {
     /// The system design of the font.
     let design: RiveFallbackFontDescriptorDesign

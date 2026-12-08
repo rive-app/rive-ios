@@ -13,6 +13,8 @@ struct SwiftFallbackFonts: View, DismissableView {
     var dismiss: () -> Void = {}
 
     @StateObject private var viewModel = RiveViewModel(fileName: "fallback_fonts", fit: .fill)
+    /// The policy other examples use, restored when this one disappears.
+    @State private var previousFontFallback: Rive.FontFallback?
 
     private var runBinding: Binding<String> {
         Binding {
@@ -45,38 +47,26 @@ struct SwiftFallbackFonts: View, DismissableView {
             Spacer().frame(maxHeight: .infinity)
         }
         .onAppear {
-            // Set fallback fonts to be used for all styles.
-            // If fallbackFontsCallback is set, this is unused.
-            RiveFont.fallbackFonts = [
-                // You can use a font descriptor that will generate a system font
-                RiveFallbackFontDescriptor(design: .default, weight: .regular, width: .standard),
-                // ...or an explicit system font
-                UIFont.systemFont(ofSize: 12, weight: .heavy),
-                // ...or a UIFont by name, or any way of initializing a UIFont
-                UIFont(name: "Times New Roman", size: 12)!
-            ]
-            // ...or set a callback that returns different fonts based on style.
-            // If fallbackFonts is set, this is unused.
-            RiveFont.fallbackFontsCallback = { (style: RiveFontStyle) -> [RiveFallbackFontProvider] in
-                switch style.weight {
-                case .ultraLight: return [
-                    RiveFallbackFontDescriptor(weight: .ultraLight),
-                    UIFont.systemFont(ofSize: 20, weight: .ultraLight)
-                ]
-                case .regular: return [
-                    RiveFallbackFontDescriptor(),
-                    UIFont.systemFont(ofSize: 20, weight: .regular)
-                ]
-                case .bold: return [
-                    RiveFallbackFontDescriptor(weight: .bold),
-                    UIFont.systemFont(ofSize: 20, weight: .bold)
-                ]
-                case .black: return [
-                    RiveFallbackFontDescriptor(weight: .black),
-                    UIFont.systemFont(ofSize: 20, weight: .black)
-                ]
-                default: return [RiveFallbackFontDescriptor()]
+            // Font fallback is process-wide; save the policy used by other examples.
+            // `onAppear` can run again before `onDisappear`; keep the first save
+            // so that this example's own policy is never the one restored.
+            if previousFontFallback == nil {
+                previousFontFallback = Rive.fontFallback
+            }
+            let blackFont = Rive.FontFallback.Source.font(
+                Rive.FontFallback.PlatformFont.systemFont(ofSize: 20, weight: .black)
+            )
+            Rive.fontFallback = .custom { request in
+                if request.weight == .black {
+                    return .prefer(blackFont)
                 }
+                return .prefer(.system(.init(weight: request.weight)))
+            }
+        }
+        .onDisappear {
+            if let previousFontFallback {
+                Rive.fontFallback = previousFontFallback
+                self.previousFontFallback = nil
             }
         }
     }

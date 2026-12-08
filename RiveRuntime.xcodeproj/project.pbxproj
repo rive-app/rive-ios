@@ -142,6 +142,12 @@
 		F2ECC23A2C66B949008B20E5 /* RiveFontTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2ECC2382C66B920008B20E5 /* RiveFontTests.swift */; };
 		F2FD94042CC9492B00C1FC85 /* RiveFont.m in Sources */ = {isa = PBXBuildFile; fileRef = F2FD94032CC9492B00C1FC85 /* RiveFont.m */; };
 		F2FD94052CC9492B00C1FC85 /* RiveFont.h in Headers */ = {isa = PBXBuildFile; fileRef = F2FD94022CC9492B00C1FC85 /* RiveFont.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		A15357000000000000000001 /* _RiveFontFallback.mm in Sources */ = {isa = PBXBuildFile; fileRef = A15357000000000000000002 /* _RiveFontFallback.mm */; };
+		A15357000000000000000003 /* _RiveFontFallback.h in Headers */ = {isa = PBXBuildFile; fileRef = A15357000000000000000004 /* _RiveFontFallback.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		A15357000000000000000005 /* RiveFontFallbackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A15357000000000000000006 /* RiveFontFallbackTests.swift */; };
+		A15357000000000000000007 /* text_language.riv in Resources */ = {isa = PBXBuildFile; fileRef = A15357000000000000000008 /* text_language.riv */; };
+		A15357000000000000000009 /* fallback_fonts.riv in Resources */ = {isa = PBXBuildFile; fileRef = A1535700000000000000000A /* fallback_fonts.riv */; };
+		A1535700000000000000000B /* _RiveFontFallback_Private.hh in Headers */ = {isa = PBXBuildFile; fileRef = A1535700000000000000000C /* _RiveFontFallback_Private.hh */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -296,6 +302,12 @@
 		F2FD94022CC9492B00C1FC85 /* RiveFont.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RiveFont.h; sourceTree = "<group>"; };
 		F2FD94032CC9492B00C1FC85 /* RiveFont.m */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; path = RiveFont.m; sourceTree = "<group>"; };
 		E7A940000000000000000002 /* RiveRuntimeTests-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "RiveRuntimeTests-Bridging-Header.h"; sourceTree = "<group>"; };
+		A15357000000000000000002 /* _RiveFontFallback.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = _RiveFontFallback.mm; sourceTree = "<group>"; };
+		A15357000000000000000004 /* _RiveFontFallback.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = _RiveFontFallback.h; sourceTree = "<group>"; };
+		A15357000000000000000006 /* RiveFontFallbackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RiveFontFallbackTests.swift; sourceTree = "<group>"; };
+		A15357000000000000000008 /* text_language.riv */ = {isa = PBXFileReference; lastKnownFileType = file; path = text_language.riv; sourceTree = "<group>"; };
+		A1535700000000000000000A /* fallback_fonts.riv */ = {isa = PBXFileReference; lastKnownFileType = file; path = fallback_fonts.riv; sourceTree = "<group>"; };
+		A1535700000000000000000C /* _RiveFontFallback_Private.hh */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = _RiveFontFallback_Private.hh; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -395,6 +407,8 @@
 		04BE53F726493FE600427B39 /* Assets */ = {
 			isa = PBXGroup;
 			children = (
+				A1535700000000000000000A /* fallback_fonts.riv */,
+				A15357000000000000000008 /* text_language.riv */,
 				F24FC6562DD3D7AD00DEE8C5 /* data_binding_image_test.riv */,
 				F24FC6472DD3C85E00DEE8C5 /* 1x1_jpg.jpg */,
 				F24FC6482DD3C85E00DEE8C5 /* 1x1_png.png */,
@@ -532,6 +546,7 @@
 		C9C73EDE24FC478900EF9516 /* Tests */ = {
 			isa = PBXGroup;
 			children = (
+				A15357000000000000000006 /* RiveFontFallbackTests.swift */,
 				F2C814C82ED4F64400C96BAC /* Concurrency */,
 				04BE53F726493FE600427B39 /* Assets */,
 				C9C73EDF24FC478900EF9516 /* RiveRuntimeTests.mm */,
@@ -566,6 +581,9 @@
 		F21F08152C66527B00FFA205 /* Fonts */ = {
 			isa = PBXGroup;
 			children = (
+				A15357000000000000000004 /* _RiveFontFallback.h */,
+				A15357000000000000000002 /* _RiveFontFallback.mm */,
+				A1535700000000000000000C /* _RiveFontFallback_Private.hh */,
 				F21F08132C66526D00FFA205 /* RiveFallbackFontDescriptor.swift */,
 				F2ECC2302C666824008B20E5 /* RiveFallbackFontDescriptor+Extensions.swift */,
 				F2D285482C6D469900728340 /* RiveFallbackFontProvider.swift */,
@@ -640,6 +658,8 @@
 			isa = PBXHeadersBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A15357000000000000000003 /* _RiveFontFallback.h in Headers */,
+				A1535700000000000000000B /* _RiveFontFallback_Private.hh in Headers */,
 				C9C741F424FC510200EF9516 /* Rive.h in Headers */,
 				046FB7F7264EAA60000129B1 /* RiveFile.h in Headers */,
 				046FB7FC264EAA61000129B1 /* RiveArtboard.h in Headers */,
@@ -769,6 +789,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A15357000000000000000009 /* fallback_fonts.riv in Resources */,
+				A15357000000000000000007 /* text_language.riv in Resources */,
 				FA110CA71000000000000001 /* Inter-45562.ttf in Resources */,
 				FA110CA71000000000000003 /* racket1-59343.wav in Resources */,
 				04BE540A2649403600427B39 /* noanimation.riv in Resources */,
@@ -811,6 +833,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A15357000000000000000001 /* _RiveFontFallback.mm in Sources */,
 				2A707937272628AD00C035A1 /* rive_renderer_view.mm in Sources */,
 				C34609FC27FF9114002DBCB7 /* RiveFile+Extensions.swift in Sources */,
 				C3468E5827EB9887008652FD /* RiveView.swift in Sources */,
@@ -863,6 +886,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A15357000000000000000005 /* RiveFontFallbackTests.swift in Sources */,
 				F2BE72112E05DB8E00B66C78 /* ViewTests.swift in Sources */,
 				04BE5420264ACFC200427B39 /* RiveStateMachineLoadTest.mm in Sources */,
 				F26698D92E8D74E700E03BBA /* IDPoolTests.swift in Sources */,
@@ -1409,6 +1433,7 @@
 					"RIVE_APPLE_TESTING=1",
 					"$(inherited)",
 				);
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) RIVE_APPLE_TESTING";
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
 				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
 				GCC_WARN_UNDECLARED_SELECTOR = YES;

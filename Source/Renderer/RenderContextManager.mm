@@ -9,6 +9,7 @@
 #import <RivePrivateHeaders.h>
 #import <RiveFactory.h>
 #import <rive_renderer_view.hh>
+#import <_RiveFontFallback_Private.hh>
 
 #include "utils/auto_cf.hpp"
 #include "rive/renderer/gpu.hpp"
@@ -73,6 +74,15 @@ static CGSize Maximum2DTextureSizeFromDevice(id<MTLDevice> device)
 @end
 
 @implementation RenderContext
+
+- (instancetype)init
+{
+  if (self = [super init])
+  {
+    _RiveInitializeTextLanguages();
+  }
+  return self;
+}
 
 - (rive::Factory*)factory
 {

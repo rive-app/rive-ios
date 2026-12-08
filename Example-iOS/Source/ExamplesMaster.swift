@@ -63,6 +63,7 @@ class ExamplesMasterTableViewController: UITableViewController {
     private let concurrency: [(String, AnyView)] = [
         ("Simple - Marty", AnyView(MartyView())),
         ("Quick Start - Data Binding", AnyView(QuickStartView())),
+        ("Font Fallback - Postcards", AnyView(FontFallbackPostcardView())),
         ("Animation Player", AnyView(PlayerView())),
         ("File Assets", AnyView(FileAssetsView())),
         ("Shared Worker", AnyView(SharedWorkerView())),

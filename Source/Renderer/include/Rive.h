@@ -28,6 +28,7 @@
 #import <RiveRuntime/RiveFileAssetLoader.h>
 #import <RiveRuntime/CDNFileAssetLoader.h>
 #import <RiveRuntime/RiveFont.h>
+#import <RiveRuntime/_RiveFontFallback.h>
 
 #import <RiveRuntime/RiveDataBindingViewModel.h>
 #import <RiveRuntime/RiveDataBindingViewModelInstance.h>

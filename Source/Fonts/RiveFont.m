@@ -9,11 +9,16 @@
 #import <Rive.h>
 #import <RivePrivateHeaders.h>
 #import <rive/text/font_hb.hpp>
-#import <rive/text/text_language.hpp>
 #import <rive/text/utf.hpp>
+#import <_RiveFontFallback_Private.hh>
 #import <RiveRuntime/RiveRuntime-Swift.h>
 #import <CoreText/CoreText.h>
 
+// RiveFontStyle is deprecated, but applications that haven't migrated to
+// Rive.fontFallback still use it.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+#pragma clang diagnostic ignored "-Wdeprecated-implementations"
 /// Returns a RiveFontStyleWeight for a given float value. Rounds to the nearest
 /// hundredth. These values mirror those found here:
 /// https://developer.mozilla.org/en-US/docs/Web/CSS/font-weight#common_weight_name_mapping
@@ -118,13 +123,30 @@ static RiveFontStyleWeight RiveFontStyleWeightFromFloat(float value)
   return copy;
 }
 @end
+#pragma clang diagnostic pop
 
+// The storage and functions below use the deprecated fallback types from
+// outside a deprecated declaration, so the warning is silenced for them.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 /// A user-specified array of  fallback fonts.
 static NSArray<id<RiveFallbackFontProvider>>* _fallbackFonts = nil;
 /// A user-specified block that returns usable font providers.
 static RiveFallbackFontsCallback _fallbackFontsCallback = nil;
 
 #ifdef WITH_RIVE_TEXT
+/// Replaces both legacy fallback settings; a setter assigns one and resets
+/// the other. Text shaped with the old settings shapes again, unless a
+/// Rive.fontFallback policy is assigned and the settings don't affect it.
+static void assignFallbackSettings(
+    NSArray<id<RiveFallbackFontProvider>>* fonts,
+    RiveFallbackFontsCallback callback)
+{
+  _fallbackFonts = fonts;
+  _fallbackFontsCallback = callback;
+  [_RiveFontFallbackBridge didAssignLegacySettings];
+}
+
 static rive::rcp<rive::Font> findFallbackFont(
     const rive::Unichar missing,
     const uint32_t fallbackIndex,
@@ -217,8 +239,8 @@ static rive::rcp<rive::Font> fallbackProc(
   return findFallbackFont(missing, fallbackIndex, font, @[], NO);
 }
 
-// Preferred by the runtime over the legacy proc: also carries the languages
-// of the text that needs a fallback.
+// Answers a request, with its languages, while the legacy settings choose
+// fallback fonts.
 static rive::rcp<rive::Font> fallbackRequestProc(
     const rive::Font::FallbackRequest& request)
 {
@@ -241,41 +263,8 @@ static rive::rcp<rive::Font> fallbackRequestProc(
       languages,
       request.hasTextLanguage && languages.count > 0);
 }
-
-// Hands the user's preferred languages to the runtime, which shapes text
-// without a language of its own in the first and falls back with all of them.
-static void applySystemLanguages()
-{
-  std::vector<std::string> languages;
-  for (NSString* language in [NSLocale preferredLanguages])
-  {
-    const char* utf8 = language.UTF8String;
-    if (utf8 != nullptr)
-    {
-      languages.emplace_back(utf8);
-    }
-  }
-  rive::TextLanguages::setSystemLanguages(languages);
-}
-
-// Seeds the runtime's system languages once, and again whenever the user's
-// locale changes. Safe to call from any thread, and more than once.
-static void seedSystemLanguages()
-{
-  static dispatch_once_t onceToken;
-  dispatch_once(&onceToken, ^{
-    // Observe first, so a change can't slip in before the first read.
-    [[NSNotificationCenter defaultCenter]
-        addObserverForName:NSCurrentLocaleDidChangeNotification
-                    object:nil
-                     queue:nil
-                usingBlock:^(NSNotification* notification) {
-                  applySystemLanguages();
-                }];
-    applySystemLanguages();
-  });
-}
 #endif
+#pragma clang diagnostic pop
 
 @implementation RiveFont
 {
@@ -310,11 +299,11 @@ static void seedSystemLanguages()
 {
 #ifdef WITH_RIVE_TEXT
   rive::Font::gFallbackProc = fallbackProc;
-  rive::Font::gFallbackRequestProc = fallbackRequestProc;
+  _RiveFontFallbackInstall(fallbackRequestProc);
   // +load runs before this image's C++ statics are constructed, including
   // the runtime's language list, so seed it once the app is running.
   dispatch_async(dispatch_get_main_queue(), ^{
-    seedSystemLanguages();
+    _RiveInitializeTextLanguages();
   });
 #endif
 }
@@ -326,7 +315,7 @@ static void seedSystemLanguages()
   // main queue runs seed the system languages right away.
   if (self == [RiveFont class])
   {
-    seedSystemLanguages();
+    _RiveInitializeTextLanguages();
   }
 #endif
 }
@@ -371,26 +360,18 @@ static void seedSystemLanguages()
     (nonnull NSArray<id<RiveFallbackFontProvider>>*)fallbackFonts
 {
 #ifdef WITH_RIVE_TEXT
-  // Set the user-specified fallbacks, and reset the cache.
-  _fallbackFonts = [fallbackFonts copy];
-
-  // "Reset" fallback fonts callback so that array can take priority
-  _fallbackFontsCallback = nil;
-  // Text shaped with the old fallbacks shapes again.
-  rive::Font::fallbackFontsChanged();
+  // Set the user-specified fallbacks. The callback is reset so that the
+  // array can take priority.
+  assignFallbackSettings([fallbackFonts copy], nil);
 #endif
 }
 
 + (void)setFallbackFontsCallback:(RiveFallbackFontsCallback)fallbackFontCallback
 {
 #ifdef WITH_RIVE_TEXT
-  // Set the user-specified fallback block, and reset the cache.
-  _fallbackFontsCallback = [fallbackFontCallback copy];
-
-  // "Reset" fallback fonts array so that callback can take priority
-  _fallbackFonts = nil;
-  // Text shaped with the old fallbacks shapes again.
-  rive::Font::fallbackFontsChanged();
+  // Set the user-specified fallback block. The array is reset so that the
+  // callback can take priority.
+  assignFallbackSettings(nil, [fallbackFontCallback copy]);
 #endif
 }
 

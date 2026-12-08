@@ -23,6 +23,7 @@
 #import "RiveConcurrency_Private.hh"
 #import "RiveSemanticsDiff.h"
 #include "../Utilities/RiveConfiguration_Private.hh"
+#import <_RiveFontFallback_Private.hh>
 #include <optional>
 #include "rive/animation/semantic_listener_group.hpp"
 #include "rive/semantic/semantic_snapshot.hpp"
@@ -2064,6 +2065,7 @@ void _AudioListener::onAudioSourceDeleted(
       assertIsolated:@"Workers must be initialized on the MainActor."];
   if (self = [super init])
   {
+    _RiveInitializeTextLanguages();
     _assetDataCopier = copier;
     _commandQueue = rive::make_rcp<rive::CommandQueue>();
     _fileListeners = [[NSMutableDictionary alloc] init];

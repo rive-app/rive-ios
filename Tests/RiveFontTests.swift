@@ -9,10 +9,19 @@
 import XCTest
 @testable import RiveRuntime
 
+@available(*, deprecated, message: "Tests the deprecated RiveFont fallback API.")
 class RiveFontTests: XCTestCase {
     override func setUp() {
         RiveFont.fallbackFonts = []
     }
+
+#if RIVE_APPLE_TESTING
+    override func tearDown() {
+        // Assigning a legacy setting makes the legacy settings choose fallback
+        // fonts. Leave the default as it was for the tests that follow.
+        FontFallbackBridge.resetLegacySettingsForTesting()
+    }
+#endif
 
     func testFactoryDecodesNativeFont() {
         let font = UIFont.systemFont(ofSize: UIFont.systemFontSize)

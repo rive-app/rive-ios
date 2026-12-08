@@ -9,6 +9,7 @@
 import Foundation
 
 /// A type that is capable of providing fonts usable as fallback fonts.
+@available(*, deprecated, message: "Use Rive.fontFallback.")
 @objc public protocol RiveFallbackFontProvider {
     typealias LanguageHint = () -> String
     /// An array of possible fonts to use as fallback fonts.

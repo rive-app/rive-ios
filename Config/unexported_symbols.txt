@@ -6,7 +6,8 @@
 # pins otherwise dead-strippable code. The public surface (ObjC classes,
 # Swift symbols, and the C constants declared in public headers such as
 # _RiveErrorDomain, _RiveRuntimeVersionNumber/String,
-# _CGSizeMaximum2DTextureSize, _MTLRiveColorPixelFormat) stays exported.
+# _CGSizeMaximum2DTextureSize, _MTLRiveColorPixelFormat) stays exported,
+# except for the internal font fallback helpers listed at the end.
 
 # C++ (rive:: and all other mangled internals)
 __Z*
@@ -37,3 +38,12 @@ _gPrintChanges
 _gPrintSkips
 _leading
 _trailing
+
+# Internal font fallback helpers: these underscore-prefixed classes and
+# functions are only for the framework's own use; applications use
+# Rive.fontFallback instead. The Objective-C runtime registers the classes
+# from the image whether or not their symbols are exported.
+__RiveFontFallback*
+_OBJC_CLASS_$__RiveFontFallback*
+_OBJC_METACLASS_$__RiveFontFallback*
+_OBJC_IVAR_$__RiveFontFallback*
