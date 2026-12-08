@@ -11,8 +11,8 @@ let package = Package(
     targets: [
         .binaryTarget(
             name: "RiveRuntime",
-            url: "https://github.com/rive-app/rive-ios/releases/download/6.31.0/RiveRuntime.xcframework.zip",
-            checksum: "469e1a43419ef046abfdf0ca92e2a00f33a978984a88e6a39fecd95de3ae0a60"
+            url: "https://github.com/rive-app/rive-ios/releases/download/6.32.0/RiveRuntime.xcframework.zip",
+            checksum: "52bf7ec0e86be860d39069ed11da3684404e5c482016ecf325adfd97e29c5509"
         )
     ]
 )
