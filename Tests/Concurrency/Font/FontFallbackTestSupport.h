@@ -10,6 +10,24 @@ NS_ASSUME_NONNULL_BEGIN
 /// The index in the text of the cluster the glyph belongs to.
 @property(nonatomic) NSUInteger textIndex;
 @property(nonatomic) BOOL hasColorGlyphs;
+/// Whether the runtime draws this glyph from color layers instead of its
+/// outline. A font can have color glyphs without this glyph being one.
+@property(nonatomic) BOOL isColorGlyph;
+/// The pixels of the glyph's first image layer, as premultiplied RGBA with
+/// the top row first, or nil when the glyph has no image layer or the layer
+/// holds an encoded image instead.
+@property(nonatomic, copy, nullable) NSData* colorImagePixels;
+/// The size of the first image layer's bitmap, in pixels. Zero when there is
+/// no image layer.
+@property(nonatomic) CGSize colorImagePixelSize;
+/// The size the bitmap is drawn at, in em units. Zero when there is no image
+/// layer.
+@property(nonatomic) CGSize colorImageExtent;
+/// The top of the glyph's ink, in em units from the baseline with Y down.
+/// Equal to `inkBottom` when the glyph draws nothing.
+@property(nonatomic) CGFloat inkTop;
+/// The bottom of the glyph's ink, in em units from the baseline with Y down.
+@property(nonatomic) CGFloat inkBottom;
 @property(nonatomic) CGFloat offsetX;
 @property(nonatomic) CGFloat offsetY;
 @property(nonatomic) CGFloat advance;
@@ -45,6 +63,30 @@ NS_ASSUME_NONNULL_BEGIN
                                                font:(UIFont*)font
                                            language:(NSString*)language
     NS_SWIFT_NAME(shapedGlyphs(for:font:language:));
+/// Shapes `text` authored in `font`, and returns its glyphs with the image
+/// each would draw from when drawn `pixelsPerEm` large.
++ (NSArray<FontFallbackGlyph*>*)shapedGlyphsForText:(NSString*)text
+                                               font:(UIFont*)font
+                                        pixelsPerEm:(CGFloat)pixelsPerEm
+    NS_SWIFT_NAME(shapedGlyphs(for:font:pixelsPerEm:));
+/// Shapes `text` with a variant of `font`, the font a text style draws with
+/// once it sets a variable axis or a feature, instead of with `font` itself.
++ (NSArray<FontFallbackGlyph*>*)shapedGlyphsForText:(NSString*)text
+                                      variantOfFont:(UIFont*)font
+    NS_SWIFT_NAME(shapedGlyphs(for:variantOf:));
+/// Shapes `text` twice with one font made from `font`, and returns whether
+/// every run of the second shape draws with the same font object as the
+/// matching run of the first.
++ (BOOL)shapingTwiceReusesRunFontsForText:(NSString*)text
+                                     font:(UIFont*)font
+    NS_SWIFT_NAME(shapingTwiceReusesRunFonts(for:font:));
+/// Returns the outline of the first glyph `text` shapes to, in a variant at
+/// `weight` of `font`, created as a font Core Text shapes. Nil when the font
+/// can't be created or has no glyph to shape.
++ (nullable NSData*)outlineForText:(NSString*)text
+                  systemShapedFont:(UIFont*)font
+                     variantWeight:(CGFloat)weight
+    NS_SWIFT_NAME(outline(for:systemShapedFont:variantWeight:));
 /// Shapes `text` authored in `font` and `language`, and returns its glyphs
 /// with each one's `position` in the line.
 + (NSArray<FontFallbackGlyph*>*)positionedGlyphsForText:(NSString*)text

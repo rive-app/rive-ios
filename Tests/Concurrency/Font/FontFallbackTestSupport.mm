@@ -44,12 +44,8 @@ static rive::rcp<rive::Font> sourceFont(UIFont* font, bool systemShaper = false)
   return HBFont::FromSystem((__bridge void*)font, systemShaper, 400, 100);
 }
 
-/// Shapes `text` in `source`, a font made by `sourceFont`.
-static rive::SimpleArray<rive::Paragraph> shapeTextWithSource(
-    rive::rcp<rive::Font> source,
-    NSString* text,
-    NSString* language,
-    bool preitemizedHanRun = false)
+/// Returns the Unicode scalars of `text`.
+static std::vector<rive::Unichar> codepointsOf(NSString* text)
 {
   NSData* data = [text dataUsingEncoding:NSUTF8StringEncoding];
   const uint8_t* cursor = static_cast<const uint8_t*>(data.bytes);
@@ -59,6 +55,22 @@ static rive::SimpleArray<rive::Paragraph> shapeTextWithSource(
   {
     codepoints.push_back(rive::UTF::NextUTF8(&cursor, end));
   }
+  return codepoints;
+}
+
+/// Shapes `text` as one run of `source`, a font made by `sourceFont`, or
+/// nothing when `source` is null.
+static rive::SimpleArray<rive::Paragraph> shapeTextWithSource(
+    rive::rcp<rive::Font> source,
+    NSString* text,
+    NSString* language,
+    bool preitemizedHanRun = false)
+{
+  if (source == nullptr)
+  {
+    return {};
+  }
+  std::vector<rive::Unichar> codepoints = codepointsOf(text);
 
   rive::TextRun run = {
       source, 32.0f, -1.0f, 0.0f, (uint32_t)codepoints.size(), 0, 0};
@@ -80,32 +92,21 @@ static rive::SimpleArray<rive::Paragraph> shapeTextWithSource(
   return source->shapeText(codepoints, rive::Span<rive::TextRun>(&run, 1));
 }
 
+/// Shapes `text` as one run of a font made from `font`, which harfbuzz shapes.
 static rive::SimpleArray<rive::Paragraph> shapeText(
     NSString* text,
     UIFont* font,
     NSString* language,
     bool preitemizedHanRun = false)
 {
-  auto source = sourceFont(font);
-  if (source == nullptr)
-  {
-    return {};
-  }
-  return shapeTextWithSource(source, text, language, preitemizedHanRun);
+  return shapeTextWithSource(
+      sourceFont(font), text, language, preitemizedHanRun);
 }
 
-static FontFallbackGlyph* inspectGlyph(const rive::GlyphRun& run, size_t index)
+/// Returns the verbs and points of `path` as bytes two outlines can be
+/// compared by.
+static NSData* outlineData(const rive::RawPath& path)
 {
-  FontFallbackGlyph* glyph = [[FontFallbackGlyph alloc] init];
-  glyph.glyph = run.glyphs[index];
-  glyph.textIndex = run.textIndices[index];
-  glyph.hasColorGlyphs = run.font->hasColorGlyphs();
-  glyph.offsetX = run.offsets[index].x;
-  glyph.offsetY = run.offsets[index].y;
-  glyph.advance = run.advances[index];
-  // Glyph IDs only identify shapes within a font. Compare the actual
-  // normalized outlines when testing regional forms across fonts.
-  const auto path = run.font->getPath(run.glyphs[index]);
   NSMutableData* outline = [NSMutableData data];
   uint64_t verbCount = path.verbs().size();
   [outline appendBytes:&verbCount length:sizeof(verbCount)];
@@ -113,8 +114,74 @@ static FontFallbackGlyph* inspectGlyph(const rive::GlyphRun& run, size_t index)
                 length:path.verbs().size() * sizeof(rive::PathVerb)];
   [outline appendBytes:path.points().data()
                 length:path.points().size() * sizeof(rive::Vec2D)];
-  glyph.outline = outline;
+  return outline;
+}
+
+/// Inspects a glyph of `run` as drawn `pixelsPerEm` large, or with 0, as a
+/// renderer that can't say how large it draws would draw it.
+static FontFallbackGlyph* inspectGlyph(
+    const rive::GlyphRun& run, size_t index, float pixelsPerEm = 0)
+{
+  FontFallbackGlyph* glyph = [[FontFallbackGlyph alloc] init];
+  glyph.glyph = run.glyphs[index];
+  glyph.textIndex = run.textIndices[index];
+  glyph.hasColorGlyphs = run.font->hasColorGlyphs();
+  glyph.isColorGlyph = run.font->isColorGlyph(run.glyphs[index]);
+  // Report what the renderer would draw: the first bitmap among the layers.
+  std::vector<rive::Font::ColorGlyphLayer> layers;
+  const uint16_t strike = pixelsPerEm > 0 ? run.font->colorGlyphStrike(
+                                                run.glyphs[index], pixelsPerEm)
+                                          : 0;
+  run.font->getColorLayersAtStrike(run.glyphs[index], strike, layers);
+  for (const auto& layer : layers)
+  {
+    if (layer.paintType == rive::Font::ColorGlyphPaintType::image)
+    {
+      if (layer.imagePixels != nullptr)
+      {
+        glyph.colorImagePixels = [NSData
+            dataWithBytes:layer.imagePixels->data()
+                   length:layer.imagePixels->size()];
+      }
+      glyph.colorImagePixelSize = CGSizeMake(
+          layer.imageWidth, layer.imageHeight);
+      glyph.colorImageExtent = CGSizeMake(
+          layer.imageExtentX, layer.imageExtentY);
+      break;
+    }
+  }
+  const rive::Font::InkExtents ink = run.font->glyphInkExtents(
+      run.glyphs[index]);
+  if (!ink.empty())
+  {
+    glyph.inkTop = ink.top;
+    glyph.inkBottom = ink.bottom;
+  }
+  glyph.offsetX = run.offsets[index].x;
+  glyph.offsetY = run.offsets[index].y;
+  glyph.advance = run.advances[index];
+  // Glyph IDs only identify shapes within a font. Compare the actual
+  // normalized outlines when testing regional forms across fonts.
+  glyph.outline = outlineData(run.font->getPath(run.glyphs[index]));
   return glyph;
+}
+
+/// Returns every glyph of `paragraphs`, in run order.
+static NSArray<FontFallbackGlyph*>* inspectGlyphs(
+    const rive::SimpleArray<rive::Paragraph>& paragraphs, float pixelsPerEm = 0)
+{
+  NSMutableArray<FontFallbackGlyph*>* glyphs = [NSMutableArray array];
+  for (const auto& paragraph : paragraphs)
+  {
+    for (const auto& run : paragraph.runs)
+    {
+      for (size_t i = 0; i < run.glyphs.size(); ++i)
+      {
+        [glyphs addObject:inspectGlyph(run, i, pixelsPerEm)];
+      }
+    }
+  }
+  return glyphs;
 }
 
 @implementation FontFallbackFontToken
@@ -169,19 +236,80 @@ static FontFallbackGlyph* inspectGlyph(const rive::GlyphRun& run, size_t index)
                                            language:(NSString*)language
                                   preitemizedHanRun:(bool)preitemizedHanRun
 {
-  auto paragraphs = shapeText(text, font, language, preitemizedHanRun);
-  NSMutableArray<FontFallbackGlyph*>* glyphs = [NSMutableArray array];
-  for (const auto& paragraph : paragraphs)
+  return inspectGlyphs(shapeText(text, font, language, preitemizedHanRun));
+}
+
++ (NSArray<FontFallbackGlyph*>*)shapedGlyphsForText:(NSString*)text
+                                               font:(UIFont*)font
+                                        pixelsPerEm:(CGFloat)pixelsPerEm
+{
+  return inspectGlyphs(shapeText(text, font, @""), (float)pixelsPerEm);
+}
+
++ (NSArray<FontFallbackGlyph*>*)shapedGlyphsForText:(NSString*)text
+                                      variantOfFont:(UIFont*)font
+{
+  auto source = sourceFont(font);
+  if (source == nullptr)
   {
-    for (const auto& run : paragraph.runs)
+    return @[];
+  }
+  // Any option makes a variant, as a text style with a feature set does.
+  rive::Font::Feature feature = {0x6c696761 /* liga */, 1};
+  auto variant = source->withOptions(
+      rive::Span<const rive::Font::Coord>(),
+      rive::Span<const rive::Font::Feature>(&feature, 1));
+  return inspectGlyphs(shapeTextWithSource(variant, text, @""));
+}
+
++ (BOOL)shapingTwiceReusesRunFontsForText:(NSString*)text font:(UIFont*)font
+{
+  auto source = sourceFont(font);
+  // Both shapes stay alive while their fonts are compared, so a font freed
+  // after the first can't come back at the same address for the second.
+  auto first = shapeTextWithSource(source, text, @"");
+  auto second = shapeTextWithSource(source, text, @"");
+  if (first.size() != second.size() || first.empty())
+  {
+    return NO;
+  }
+  for (size_t paragraph = 0; paragraph < first.size(); ++paragraph)
+  {
+    if (first[paragraph].runs.size() != second[paragraph].runs.size() ||
+        first[paragraph].runs.empty())
     {
-      for (size_t i = 0; i < run.glyphs.size(); ++i)
+      return NO;
+    }
+    for (size_t run = 0; run < first[paragraph].runs.size(); ++run)
+    {
+      if (first[paragraph].runs[run].font != second[paragraph].runs[run].font)
       {
-        [glyphs addObject:inspectGlyph(run, i)];
+        return NO;
       }
     }
   }
-  return glyphs;
+  return YES;
+}
+
++ (nullable NSData*)outlineForText:(NSString*)text
+                  systemShapedFont:(UIFont*)font
+                     variantWeight:(CGFloat)weight
+{
+  // Shaped by Core Text, as a font an app supplies for a text style is.
+  auto source = sourceFont(font, true);
+  auto paragraphs = shapeTextWithSource(source, text, @"");
+  if (paragraphs.empty() || paragraphs[0].runs.empty() ||
+      paragraphs[0].runs[0].glyphs.empty())
+  {
+    return nil;
+  }
+  // A variant keeps its font's glyph IDs.
+  const rive::GlyphID glyph = paragraphs[0].runs[0].glyphs[0];
+  rive::Font::Coord coord = {0x77676874 /* wght */, (float)weight};
+  auto variant = source->withOptions(
+      rive::Span<const rive::Font::Coord>(&coord, 1),
+      rive::Span<const rive::Font::Feature>());
+  return variant == nullptr ? nil : outlineData(variant->getPath(glyph));
 }
 
 + (NSArray<FontFallbackGlyph*>*)positionedGlyphsForText:(NSString*)text
@@ -220,10 +348,6 @@ static FontFallbackGlyph* inspectGlyph(const rive::GlyphRun& run, size_t index)
 {
   NSMutableArray<NSNumber*>* advances = [NSMutableArray array];
   auto source = sourceFont(font, systemShaper);
-  if (source == nullptr)
-  {
-    return advances;
-  }
   for (const auto& paragraph : shapeTextWithSource(source, text, @""))
   {
     for (const auto& run : paragraph.runs)
@@ -274,10 +398,6 @@ static FontFallbackGlyph* inspectGlyph(const rive::GlyphRun& run, size_t index)
 {
   NSMutableArray<FontFallbackFontToken*>* fonts = [NSMutableArray array];
   auto source = sourceFont(font);
-  if (source == nullptr)
-  {
-    return fonts;
-  }
   for (const auto& paragraph : shapeTextWithSource(source, text, language))
   {
     for (const auto& run : paragraph.runs)

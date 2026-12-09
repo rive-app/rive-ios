@@ -72,13 +72,18 @@ if [ "$NO_SCRIPTING" = false ]; then
     RIVE_PREMAKE_ARGS="$RIVE_PREMAKE_ARGS --with_rive_scripting"
 fi
 
+# The systemscript supplies the definitions only the Apple runtime builds use.
+# The core runtime always loads it; it is how the runtime opts in to ImageIO.
+SYSTEM_SCRIPT_ARG="--systemscript=$DEV_SCRIPT_DIR/premake_options.lua"
+RIVE_PREMAKE_ARGS="$RIVE_PREMAKE_ARGS $SYSTEM_SCRIPT_ARG"
+
 # Add canvas support to the core runtime and standalone PLS renderer builds
 # unless --no-canvas is passed. The systemscript supplies the Apple Ore
 # definitions to both Premake entry points.
 CANVAS_PREMAKE_ARGS=""
 if [ "$NO_CANVAS" = false ]; then
-    CANVAS_PREMAKE_ARGS="--with_rive_canvas --systemscript=$DEV_SCRIPT_DIR/premake_options.lua"
-    RIVE_PREMAKE_ARGS="$RIVE_PREMAKE_ARGS $CANVAS_PREMAKE_ARGS"
+    CANVAS_PREMAKE_ARGS="--with_rive_canvas $SYSTEM_SCRIPT_ARG"
+    RIVE_PREMAKE_ARGS="$RIVE_PREMAKE_ARGS --with_rive_canvas"
 fi
 
 # Build the common framework definitions.

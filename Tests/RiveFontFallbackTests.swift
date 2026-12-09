@@ -104,6 +104,161 @@ final class RiveFontFallbackTests: XCTestCase {
     }
 
     @MainActor
+    func testSystemEmojiHasDrawableColorImage() throws {
+        Rive.fontFallback = .automatic
+        let font = try primaryFont()
+
+        // The system emoji font stores its bitmaps in a format only Core Text
+        // reads, so the runtime has to get the pixels from Core Text.
+        let glyphs = FontFallbackTestSupport.shapedGlyphs(for: "😀", font: font, language: "")
+        let emoji = try assertDrawableColorImage(glyphs)
+        // Drawn at 160 pixels, the font's largest bitmap, with no padding
+        // added around it. Other fonts and systems may store smaller ones.
+        for pixels in [emoji.colorImagePixelSize.width, emoji.colorImagePixelSize.height] {
+            XCTAssertLessThanOrEqual(pixels, 160)
+            XCTAssertGreaterThan(pixels, 100)
+        }
+        // About one em square, as the font's metrics describe the glyph.
+        XCTAssertEqual(emoji.colorImageExtent.width, 1, accuracy: 0.5)
+        XCTAssertEqual(emoji.colorImageExtent.height, 1, accuracy: 0.5)
+    }
+
+    @MainActor
+    func testSystemEmojiTakesTheBitmapThatFitsItsDrawnSize() throws {
+        Rive.fontFallback = .automatic
+        let font = try primaryFont()
+
+        // The system emoji font stores each emoji at several sizes. Drawing
+        // a small one from the largest would rasterize and keep far more
+        // pixels than it shows.
+        var widths: [CGFloat] = []
+        for pixelsPerEm: CGFloat in [16, 40, 64, 160, 1000] {
+            let glyphs = FontFallbackTestSupport.shapedGlyphs(for: "😀", font: font, pixelsPerEm: pixelsPerEm)
+            let emoji = try assertDrawableColorImage(glyphs)
+            let width = emoji.colorImagePixelSize.width
+            // Large enough to draw sharply, up to the largest the font has.
+            XCTAssertGreaterThanOrEqual(width, min(pixelsPerEm, 160) * 0.95)
+            // The same size on the page whatever bitmap it comes from.
+            XCTAssertEqual(emoji.colorImageExtent.width, 1, accuracy: 0.5)
+            widths.append(width)
+        }
+        // A smaller bitmap for a smaller size, where the font has one.
+        XCTAssertEqual(widths, widths.sorted())
+        XCTAssertLessThan(try XCTUnwrap(widths.first), try XCTUnwrap(widths.last) / 2)
+    }
+
+    @MainActor
+    func testSystemEmojiMeasuresTheInkOfItsBitmap() throws {
+        Rive.fontFallback = .automatic
+        let font = try primaryFont()
+
+        // A text trimmed to its ink measures each glyph's, so an emoji has to
+        // report the top and bottom of the bitmap it draws.
+        let glyphs = FontFallbackTestSupport.shapedGlyphs(for: "😀", font: font, language: "")
+        let emoji = try assertDrawableColorImage(glyphs)
+        XCTAssertLessThan(emoji.inkTop, emoji.inkBottom)
+        XCTAssertEqual(emoji.inkBottom - emoji.inkTop, emoji.colorImageExtent.height, accuracy: 0.02)
+    }
+
+    /// Asserts that the first of `glyphs` is a color glyph whose image layer
+    /// holds pixels to draw.
+    ///
+    /// - Parameter glyphs: The glyphs a text was shaped into.
+    /// - Returns: The first glyph.
+    @MainActor
+    @discardableResult
+    private func assertDrawableColorImage(
+        _ glyphs: [FontFallbackGlyph],
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws -> FontFallbackGlyph {
+        let glyph = try XCTUnwrap(glyphs.first, file: file, line: line)
+        XCTAssertNotEqual(glyph.glyph, 0, file: file, line: line)
+        XCTAssertTrue(glyph.isColorGlyph, file: file, line: line)
+        let pixels = try XCTUnwrap(glyph.colorImagePixels, file: file, line: line)
+        // Four bytes a pixel, with no padding between rows.
+        let size = glyph.colorImagePixelSize
+        XCTAssertEqual(pixels.count, Int(size.width) * Int(size.height) * 4, file: file, line: line)
+        // Something is drawn: the bitmap isn't left transparent.
+        let alphas = stride(from: 3, to: pixels.count, by: 4).lazy.map { pixels[$0] }
+        XCTAssertTrue(alphas.contains { $0 != 0 }, file: file, line: line)
+        return glyph
+    }
+
+    @MainActor
+    func testReshapingReusesTheFontsEmojiDrawWith() throws {
+        let font = try primaryFont()
+        let systemFont = Rive.FontFallback.Source.font(UIFont.systemFont(ofSize: 20))
+        let policies: [Rive.FontFallback] = [
+            Rive.fontFallback,
+            .automatic,
+            .custom { _ in .prefer(.system()) },
+            .custom { _ in .prefer(systemFont) },
+        ]
+
+        // A font keeps the emoji bitmaps it has drawn, so a text that
+        // reshapes has to get the same fonts back to not draw them again.
+        for policy in policies {
+            Rive.fontFallback = policy
+            for text in ["A😀", "⏱ 12 🔥", "1️⃣", "👍🏽", "👨‍👩‍👧", "直😀骨"] {
+                XCTAssertTrue(FontFallbackTestSupport.shapingTwiceReusesRunFonts(for: text, font: font))
+            }
+        }
+    }
+
+    @MainActor
+    func testSystemEmojiHasDrawableColorImageOnASecondThread() throws {
+        let font = try primaryFont()
+        let emojiFont = try XCTUnwrap(UIFont(name: "AppleColorEmoji", size: 32))
+        let source = Rive.FontFallback.Source.font(emojiFont)
+        Rive.fontFallback = .custom { _ in .prefer(source) }
+
+        // The first thread to shape with a fallback font keeps it. Each worker
+        // shapes on its own thread, so a second worker draws with a copy.
+        let first = FontFallbackTestSupport.shapedGlyphs(for: "😀", font: font, language: "")
+        XCTAssertNotNil(first.first?.colorImagePixels)
+
+        let shaped = expectation(description: "Shaped on a second thread")
+        // Carries the glyphs the other thread shaped back to the test.
+        let second = Locked<[FontFallbackGlyph]>([])
+        Thread.detachNewThread {
+            let glyphs = FontFallbackTestSupport.shapedGlyphs(for: "😀", font: font, language: "")
+            second.withLock { $0 = glyphs }
+            shaped.fulfill()
+        }
+        wait(for: [shaped], timeout: 1)
+
+        try assertDrawableColorImage(second.value)
+    }
+
+    @MainActor
+    func testSystemEmojiHasDrawableColorImageInAFontVariant() throws {
+        let emojiFont = try XCTUnwrap(UIFont(name: "AppleColorEmoji", size: 32))
+
+        // A text style with an axis or a feature set draws with a variant of
+        // its font, which has to keep the font's way of drawing emoji.
+        let glyphs = FontFallbackTestSupport.shapedGlyphs(for: "😀", variantOf: emojiFont)
+        try assertDrawableColorImage(glyphs)
+    }
+
+    @MainActor
+    func testWeightVariantOfASystemShapedFontDrawsAtItsWeight() throws {
+        let font = UIFont.systemFont(ofSize: 32)
+
+        // A variant holds the same Core Text font as the font it comes from,
+        // which doesn't take the variant's axes, so its outlines can't come
+        // from there. Two variants are compared, so both are drawn the same
+        // way and only the weight tells them apart.
+        let regular = try XCTUnwrap(
+            FontFallbackTestSupport.outline(for: "H", systemShapedFont: font, variantWeight: 400)
+        )
+        let heavy = try XCTUnwrap(
+            FontFallbackTestSupport.outline(for: "H", systemShapedFont: font, variantWeight: 900)
+        )
+        XCTAssertNotEqual(regular, heavy)
+    }
+
+    @MainActor
     func testAutomaticCascadeUsesScalarIndicesAfterSupplementaryCharacter() throws {
         Rive.fontFallback = .automatic
         let font = try primaryFont()
