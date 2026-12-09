@@ -12,6 +12,11 @@ on:
         type: boolean
         default: false
 
+# One release at a time; never cancel one mid-flight.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   determine_version:
     name: Determine the next build version
@@ -140,6 +145,8 @@ jobs:
     name: Do the actual release
     runs-on: ubuntu-latest
     needs: [determine_version, build_framework]
+    outputs:
+      pushed: ${{ steps.pushed.outputs.pushed }}
     permissions:
       id-token: write
       contents: write # allows release-it to pick up GITHUB_TOKEN
@@ -197,6 +204,13 @@ jobs:
           git config --local user.email 'hello@rive.app'
           git config --local user.name ${{ github.actor }}
 
+      # Release from a fresh branch at the dispatched commit. release-it pushes a branch
+      # with no upstream via --set-upstream, so the push can't be rejected when downstream
+      # sync moves main mid-build, and the tag lands on the commit the framework was built
+      # from. sync_branch brings the release commits onto the dispatched branch afterwards.
+      - name: Create release branch
+        run: git checkout -b "release/${{ needs.determine_version.outputs.version }}"
+
       - name: Download versionFiles
         uses: actions/download-artifact@v4
         with:
@@ -229,7 +243,69 @@ jobs:
         working-directory: ./.github/release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        
+
+      # release-it creates the GitHub release after it pushes, so a failed API call fails
+      # this job with the release branch and tag already on the remote. sync_branch still
+      # has to bring them onto the dispatched branch, so this runs on failure too and
+      # checks the remote rather than the step result.
+      - name: Mark release pushed
+        id: pushed
+        if: ${{ always() }}
+        env:
+          BRANCH: release/${{ needs.determine_version.outputs.version }}
+        run: |
+          remote="$(git ls-remote origin "refs/heads/$BRANCH" | cut -f1)"
+          if [ -n "$remote" ] && [ "$remote" = "$(git rev-parse HEAD)" ]; then
+            echo "pushed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "$BRANCH is not on the remote at $(git rev-parse HEAD) (remote: ${remote:-none}); nothing to sync"
+          fi
+
+  sync_branch:
+    name: Bring release commits onto ${{ github.ref_name }}
+    runs-on: ubuntu-latest
+    needs: [determine_version, do_release]
+    # Runs after a failed GitHub release too, as long as release-it pushed (see "Mark
+    # release pushed").
+    if: ${{ always() && needs.do_release.outputs.pushed == 'true' }}
+    env:
+      BRANCH: release/${{ needs.determine_version.outputs.version }}
+      TARGET: ${{ github.ref_name }}
+    steps:
+      - name: Checkout release branch
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ env.BRANCH }}
+          fetch-depth: 0
+          token: ${{ secrets.PAT_GITHUB }}
+
+      - name: Git config
+        run: |
+          git config --local user.email 'hello@rive.app'
+          git config --local user.name ${{ github.actor }}
+
+      # Fast-forwards the target when nothing landed during the release (same history as
+      # before); otherwise merges, which keeps the tagged commit in the target's history.
+      # Retries if downstream sync moves the target between fetch and push.
+      - name: Merge target and push
+        run: |
+          for attempt in 1 2 3 4 5; do
+            git fetch origin "$TARGET"
+            if ! git merge --no-edit "origin/$TARGET"; then
+              git merge --abort
+              echo "::error::Release commits conflict with $TARGET; $BRANCH is kept for a manual merge"
+              exit 1
+            fi
+            if git push origin "HEAD:$TARGET"; then
+              git push origin --delete "$BRANCH"
+              exit 0
+            fi
+            echo "$TARGET moved during push (attempt $attempt), retrying"
+            sleep $((attempt * 10))
+          done
+          echo "::error::Could not push release commits to $TARGET; $BRANCH is kept for a manual merge"
+          exit 1
+
   publish_cocoapods:
     name: Publish framework to cocoapods
     runs-on: macos-14

@@ -1,5 +1,6 @@
 {
   "git": {
+    "requireUpstream": false,
     "commitMessage": "chore: release v${version}",
     "tagName": "${version}",
     "pushArgs": ["--atomic", "--follow-tags"],
