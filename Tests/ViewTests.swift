@@ -299,5 +299,83 @@ class ViewTests: XCTestCase {
         
         XCTAssertFalse(view.isOnscreen())
     }
+
+    // MARK: - Resize Tests
+
+    @MainActor
+    func testDraw_WhenSettledContainFitResizedThroughBounds_RedrawsAtNewDrawableSize() throws {
+        try assertRedrawsAfterBoundsResize(fit: .contain)
+    }
+
+    @MainActor
+    func testDraw_WhenSettledLayoutFitResizedThroughBounds_RedrawsAtNewDrawableSize() throws {
+        try assertRedrawsAfterBoundsResize(fit: .layout)
+    }
+
+    @MainActor
+    func testDraw_WhenSettledViewResizedThroughBoundsWhileHidden_RedrawsAtNewDrawableSize() throws {
+        let (viewModel, view, window) = try makeSettledPortraitView(fit: .contain)
+        defer { withExtendedLifetime(viewModel) {} }
+
+        view.isHidden = true
+        resizeToLandscape(view, in: window)
+        view.draw(view.bounds)
+
+        XCTAssertEqual(view.drawCount, 2)
+        XCTAssertEqual(view.lastDrawnSize, view.drawableSize)
+    }
+
+    @MainActor
+    private func assertRedrawsAfterBoundsResize(fit: RiveFit) throws {
+        let (viewModel, view, window) = try makeSettledPortraitView(fit: fit)
+        defer { withExtendedLifetime(viewModel) {} }
+
+        resizeToLandscape(view, in: window)
+        view.draw(view.bounds)
+        XCTAssertEqual(view.drawCount, 2)
+        XCTAssertEqual(view.lastDrawnSize, view.drawableSize)
+
+        view.draw(view.bounds)
+        XCTAssertEqual(view.drawCount, 2, "A draw at an unchanged size should be skipped")
+    }
+
+    /// Returns a portrait view in a window that has drawn once and settled.
+    @MainActor
+    private func makeSettledPortraitView(fit: RiveFit) throws -> (RiveViewModel, DrawCountingRiveView, UIWindow) {
+        let file = try RiveFile(testfileName: "layout_test")
+        let viewModel = RiveViewModel(RiveModel(riveFile: file), fit: fit, autoPlay: false)
+        let view = DrawCountingRiveView()
+        viewModel.setView(view)
+
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 820, height: 1180))
+        view.frame = window.bounds
+        window.addSubview(view)
+        window.isHidden = false
+        window.layoutIfNeeded()
+        view.draw(view.bounds)
+        XCTAssertEqual(view.drawCount, 1)
+        return (viewModel, view, window)
+    }
+
+    /// Resizes through `bounds` and `center`, as Auto Layout does, rather than `frame`.
+    @MainActor
+    private func resizeToLandscape(_ view: RiveView, in window: UIWindow) {
+        let landscape = CGSize(width: 1180, height: 820)
+        window.frame = CGRect(origin: .zero, size: landscape)
+        view.bounds = CGRect(origin: .zero, size: landscape)
+        view.center = CGPoint(x: landscape.width / 2, y: landscape.height / 2)
+        window.layoutIfNeeded()
+    }
+}
+
+private final class DrawCountingRiveView: RiveView {
+    private(set) var drawCount = 0
+    private(set) var lastDrawnSize: CGSize = .zero
+
+    override func drawRive(_ rect: CGRect, size: CGSize) {
+        super.drawRive(rect, size: size)
+        drawCount += 1
+        lastDrawnSize = size
+    }
 }
 #endif

@@ -61,6 +61,7 @@ open class RiveView: RiveRendererView {
     public var drawOptimization: DrawOptimization = .drawOnChanged
     private var forceDraw: Bool = false
     private var wasOnscreen: Bool = false
+    private var lastDrawnDrawableSize: CGSize?
     #if os(macOS) && !RIVE_MAC_CATALYST
     private var contentsScaleObservation: NSKeyValueObservation?
     #endif
@@ -443,7 +444,11 @@ open class RiveView: RiveRendererView {
         needsDisplay()
     }
     /// This is called in the middle of drawRect. Override this method to implement
-    /// custom draw logic
+    /// custom draw logic.
+    ///
+    /// Overrides must call `super`. Besides drawing the artboard, it records the drawable
+    /// size it drew at, which is how the view knows a resize needs a redraw. Without it,
+    /// `.drawOnChanged` can't skip unchanged frames and redraws on every display request.
     override open func drawRive(_ rect: CGRect, size: CGSize) {
         // This prevents breaking when loading RiveFile async
         guard let artboard = riveModel?.artboard else { return }
@@ -464,7 +469,7 @@ open class RiveView: RiveRendererView {
         }
         align(with: newFrame, contentRect: artboard.bounds(), alignment: alignment, fit: fit, scaleFactor: scale)
         draw(with: artboard)
-
+        lastDrawnDrawableSize = size
     }
 
     open override func draw(_ rect: CGRect) {
@@ -483,8 +488,9 @@ open class RiveView: RiveRendererView {
             // 1. We always draw, or
             // 2. If we don't, if the artboard changed
             // 3. foceDraw == true; e.g our frame has changed, but we want to maintain the rendering transform
+            // 4. The drawable was resized; otherwise Metal stretches the last frame to the new size
             guard let artboard = riveModel?.artboard,
-            (drawOptimization == .alwaysDraw || artboard.didChange || forceDraw)
+            (drawOptimization == .alwaysDraw || artboard.didChange || forceDraw || drawableSize != lastDrawnDrawableSize)
             else { return }
 
             super.draw(rect)
@@ -507,6 +513,15 @@ open class RiveView: RiveRendererView {
                 artboard.setHeight(Double(currentSize.height) / scale)
                 advance(delta: 0)
             }
+        }
+
+        // Auto Layout resizes through bounds, not frame, so a settled view
+        // would not otherwise redraw at the new size. Force the draw: an
+        // offscreen view skips it otherwise, and nothing requests another
+        // when the view comes back onscreen.
+        if drawableSize != lastDrawnDrawableSize {
+            forceDraw = true
+            needsDisplay()
         }
     }
 
