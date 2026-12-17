@@ -77,14 +77,24 @@ fi
 SYSTEM_SCRIPT_ARG="--systemscript=$DEV_SCRIPT_DIR/premake_options.lua"
 RIVE_PREMAKE_ARGS="$RIVE_PREMAKE_ARGS $SYSTEM_SCRIPT_ARG"
 
-# Add canvas support to the core runtime and standalone PLS renderer builds
-# unless --no-canvas is passed. The systemscript supplies the Apple Ore
-# definitions to both Premake entry points.
-CANVAS_PREMAKE_ARGS=""
+# Add canvas support unless --no-canvas is passed. The systemscript supplies
+# the Apple Ore definitions to both Premake entry points.
 if [ "$NO_CANVAS" = false ]; then
-    CANVAS_PREMAKE_ARGS="--with_rive_canvas $SYSTEM_SCRIPT_ARG"
     RIVE_PREMAKE_ARGS="$RIVE_PREMAKE_ARGS --with_rive_canvas"
 fi
+
+# The renderer is generated on its own and has to match core's class layouts,
+# so it takes the feature options. Its premake run fails on core only ones.
+RENDERER_PREMAKE_ARGS=""
+for arg in $RIVE_PREMAKE_ARGS; do
+    case $arg in
+        --with_rive_layout | --with_rive_text | --with_rive_scripting | \
+        --with_rive_audio=* | --scripting_vm=* | --with_rive_path_query | \
+        --with_rive_canvas | --systemscript=*)
+            RENDERER_PREMAKE_ARGS="$RENDERER_PREMAKE_ARGS $arg"
+            ;;
+    esac
+done
 
 # Build the common framework definitions.
 DEFINITIONS=""
@@ -148,7 +158,7 @@ make_dependency_directories() {
 
 build_runtime() {
     # Build the rive runtime.
-    RIVE_PREMAKE_ARGS="$RIVE_PREMAKE_ARGS" build_rive.sh --file=$RIVE_RUNTIME_DIR/premake5_v2.lua ios $1 $AUDIO_FLAG universal clean
+    RIVE_PREMAKE_ARGS="$RIVE_PREMAKE_ARGS" build_rive.sh --file=$RIVE_RUNTIME_DIR/premake5.lua ios $1 $AUDIO_FLAG universal clean
 
     cp -r out/ios_universal_$1/librive_harfbuzz.a $DEV_SCRIPT_DIR/../dependencies/$1/librive_harfbuzz.a
     cp -r out/ios_universal_$1/librive_yoga.a $DEV_SCRIPT_DIR/../dependencies/$1/librive_yoga.a
@@ -160,7 +170,7 @@ build_runtime() {
 
     # Build rive_pls_renderer.
     pushd $RIVE_PLS_DIR
-    premake5 $CANVAS_PREMAKE_ARGS --config=$1 --out=out/iphoneos_$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --file=premake5_pls_renderer.lua --with_objc_exceptions --os=ios gmake2
+    premake5 $RENDERER_PREMAKE_ARGS --config=$1 --out=out/iphoneos_$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --file=premake5_pls_renderer.lua --with_objc_exceptions --os=ios gmake2
     make -C out/iphoneos_$1 clean
     make -C out/iphoneos_$1 -j12 rive_pls_renderer
     popd
@@ -170,7 +180,7 @@ build_runtime() {
 
     # Build rive_decoders.
     pushd $RIVE_RUNTIME_DIR/decoders
-    premake5 --file=premake5_v2.lua --config=$1 --out=out/iphoneos_$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --os=ios --no_rive_jpeg --no_rive_png --no_rive_webp gmake2
+    premake5 --file=premake5.lua --config=$1 --out=out/iphoneos_$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --os=ios --no_rive_jpeg --no_rive_png --no_rive_webp gmake2
     make -C out/iphoneos_$1 clean
     make -C out/iphoneos_$1 -j12 rive_decoders
     popd
@@ -179,7 +189,7 @@ build_runtime() {
 
 build_runtime_sim() {
     # Build the rive runtime.
-    RIVE_PREMAKE_ARGS="$RIVE_PREMAKE_ARGS" build_rive.sh --file=$RIVE_RUNTIME_DIR/premake5_v2.lua iossim $1 $AUDIO_FLAG clean
+    RIVE_PREMAKE_ARGS="$RIVE_PREMAKE_ARGS" build_rive.sh --file=$RIVE_RUNTIME_DIR/premake5.lua iossim $1 $AUDIO_FLAG clean
 
     cp -r out/iossim_universal_$1/librive_harfbuzz.a $DEV_SCRIPT_DIR/../dependencies/$1/librive_harfbuzz_sim.a
     cp -r out/iossim_universal_$1/librive_yoga.a $DEV_SCRIPT_DIR/../dependencies/$1/librive_yoga_sim.a
@@ -191,7 +201,7 @@ build_runtime_sim() {
 
     # Build rive_pls_renderer.
     pushd $RIVE_PLS_DIR
-    premake5 $CANVAS_PREMAKE_ARGS --config=$1 --out=out/iphonesimulator_$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --file=premake5_pls_renderer.lua --with_objc_exceptions --os=ios --variant=emulator gmake2
+    premake5 $RENDERER_PREMAKE_ARGS --config=$1 --out=out/iphonesimulator_$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --file=premake5_pls_renderer.lua --with_objc_exceptions --os=ios --variant=emulator gmake2
     make -C out/iphonesimulator_$1 clean
     make -C out/iphonesimulator_$1 -j12 rive_pls_renderer
     popd
@@ -201,7 +211,7 @@ build_runtime_sim() {
 
     # Build rive_decoders.
     pushd $RIVE_RUNTIME_DIR/decoders
-    premake5 --file=premake5_v2.lua --config=$1 --out=out/iphonesimulator_$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --os=ios --variant=emulator --no_rive_jpeg --no_rive_png --no_rive_webp gmake2
+    premake5 --file=premake5.lua --config=$1 --out=out/iphonesimulator_$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --os=ios --variant=emulator --no_rive_jpeg --no_rive_png --no_rive_webp gmake2
     make -C out/iphonesimulator_$1 clean
     make -C out/iphonesimulator_$1 -j12 rive_decoders
     popd
@@ -210,7 +220,7 @@ build_runtime_sim() {
 
 build_runtime_macosx() {
     # Build the rive runtime.
-    RIVE_PREMAKE_ARGS="$RIVE_PREMAKE_ARGS" build_rive.sh --file=$RIVE_RUNTIME_DIR/premake5_v2.lua $1 universal $AUDIO_FLAG clean
+    RIVE_PREMAKE_ARGS="$RIVE_PREMAKE_ARGS" build_rive.sh --file=$RIVE_RUNTIME_DIR/premake5.lua $1 universal $AUDIO_FLAG clean
 
     cp -r out/universal_$1/librive_harfbuzz.a $DEV_SCRIPT_DIR/../dependencies/$1/librive_harfbuzz_macos.a
     cp -r out/universal_$1/librive_yoga.a $DEV_SCRIPT_DIR/../dependencies/$1/librive_yoga_macos.a
@@ -222,7 +232,7 @@ build_runtime_macosx() {
 
     # Build rive_pls_renderer.
     pushd $RIVE_PLS_DIR
-    premake5 $CANVAS_PREMAKE_ARGS --config=$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --file=premake5_pls_renderer.lua --with_objc_exceptions --os=macosx gmake2
+    premake5 $RENDERER_PREMAKE_ARGS --config=$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --file=premake5_pls_renderer.lua --with_objc_exceptions --os=macosx gmake2
     make -C out/$1 clean
     make -C out/$1 -j12 rive_pls_renderer
     popd
@@ -232,7 +242,7 @@ build_runtime_macosx() {
 
     # Build rive_decoders.
     pushd $RIVE_RUNTIME_DIR/decoders
-    premake5 --file=premake5_v2.lua --config=$1 --out=out/$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --os=macosx --no_rive_jpeg --no_rive_png --no_rive_webp gmake2
+    premake5 --file=premake5.lua --config=$1 --out=out/$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --os=macosx --no_rive_jpeg --no_rive_png --no_rive_webp gmake2
     make -C out/$1 clean
     make -C out/$1 -j12 rive_decoders
     popd
@@ -241,7 +251,7 @@ build_runtime_macosx() {
 
 build_runtime_xros() {
     # Build the rive runtime.
-    RIVE_OUT=out/xros_$1 RIVE_PREMAKE_ARGS="$RIVE_PREMAKE_ARGS" build_rive.sh --file=$RIVE_RUNTIME_DIR/premake5_v2.lua xros $1 $AUDIO_FLAG clean
+    RIVE_OUT=out/xros_$1 RIVE_PREMAKE_ARGS="$RIVE_PREMAKE_ARGS" build_rive.sh --file=$RIVE_RUNTIME_DIR/premake5.lua xros $1 $AUDIO_FLAG clean
 
     cp -r out/xros_$1/librive_harfbuzz.a $DEV_SCRIPT_DIR/../dependencies/$1/librive_harfbuzz_xros.a
     cp -r out/xros_$1/librive_yoga.a $DEV_SCRIPT_DIR/../dependencies/$1/librive_yoga_xros.a
@@ -253,7 +263,7 @@ build_runtime_xros() {
 
     # Build rive_pls_renderer.
     pushd $RIVE_PLS_DIR
-    premake5 $CANVAS_PREMAKE_ARGS --config=$1 --out=out/xros_$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --file=premake5_pls_renderer.lua --with_objc_exceptions --os=ios --variant=xros gmake2
+    premake5 $RENDERER_PREMAKE_ARGS --config=$1 --out=out/xros_$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --file=premake5_pls_renderer.lua --with_objc_exceptions --os=ios --variant=xros gmake2
     make -C out/xros_$1 clean
     make -C out/xros_$1 -j12 rive_pls_renderer
     popd
@@ -263,7 +273,7 @@ build_runtime_xros() {
 
     # Build rive_decoders.
     pushd $RIVE_RUNTIME_DIR/decoders
-    premake5 --file=premake5_v2.lua --config=$1 --out=out/xros_$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --os=ios --variant=xros --no_rive_jpeg --no_rive_png --no_rive_webp gmake2
+    premake5 --file=premake5.lua --config=$1 --out=out/xros_$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --os=ios --variant=xros --no_rive_jpeg --no_rive_png --no_rive_webp gmake2
     make -C out/xros_$1 clean
     make -C out/xros_$1 -j12 rive_decoders
     popd
@@ -272,7 +282,7 @@ build_runtime_xros() {
 
 build_runtime_xrsimulator() {
     # Build the rive runtime.
-    RIVE_OUT=out/xrsimulator_universal_$1 RIVE_PREMAKE_ARGS="$RIVE_PREMAKE_ARGS" build_rive.sh --file=$RIVE_RUNTIME_DIR/premake5_v2.lua xrsimulator $1 $AUDIO_FLAG clean
+    RIVE_OUT=out/xrsimulator_universal_$1 RIVE_PREMAKE_ARGS="$RIVE_PREMAKE_ARGS" build_rive.sh --file=$RIVE_RUNTIME_DIR/premake5.lua xrsimulator $1 $AUDIO_FLAG clean
 
     cp -r out/xrsimulator_universal_$1/librive_harfbuzz.a $DEV_SCRIPT_DIR/../dependencies/$1/librive_harfbuzz_xrsimulator.a
     cp -r out/xrsimulator_universal_$1/librive_yoga.a $DEV_SCRIPT_DIR/../dependencies/$1/librive_yoga_xrsimulator.a
@@ -284,7 +294,7 @@ build_runtime_xrsimulator() {
 
     # Build rive_pls_renderer.
     pushd $RIVE_PLS_DIR
-    premake5 $CANVAS_PREMAKE_ARGS --config=$1 --out=out/xrsimulator_$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --file=premake5_pls_renderer.lua --with_objc_exceptions --os=ios --variant=xrsimulator gmake2
+    premake5 $RENDERER_PREMAKE_ARGS --config=$1 --out=out/xrsimulator_$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --file=premake5_pls_renderer.lua --with_objc_exceptions --os=ios --variant=xrsimulator gmake2
     make -C out/xrsimulator_$1 clean
     make -C out/xrsimulator_$1 -j12 rive_pls_renderer
     popd
@@ -294,7 +304,7 @@ build_runtime_xrsimulator() {
 
     # Build rive_decoders.
     pushd $RIVE_RUNTIME_DIR/decoders
-    premake5 --file=premake5_v2.lua --config=$1 --out=out/xrsimulator_$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --os=ios --variant=xrsimulator --no_rive_jpeg --no_rive_png --no_rive_webp gmake2
+    premake5 --file=premake5.lua --config=$1 --out=out/xrsimulator_$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --os=ios --variant=xrsimulator --no_rive_jpeg --no_rive_png --no_rive_webp gmake2
     make -C out/xrsimulator_$1 clean
     make -C out/xrsimulator_$1 -j12 rive_decoders
     popd
@@ -302,7 +312,7 @@ build_runtime_xrsimulator() {
 }
 
 build_runtime_appletvos() {
-    RIVE_OUT=out/appletvos_$1 RIVE_PREMAKE_ARGS="$RIVE_PREMAKE_ARGS" build_rive.sh --file=$RIVE_RUNTIME_DIR/premake5_v2.lua appletvos $1 $AUDIO_FLAG clean
+    RIVE_OUT=out/appletvos_$1 RIVE_PREMAKE_ARGS="$RIVE_PREMAKE_ARGS" build_rive.sh --file=$RIVE_RUNTIME_DIR/premake5.lua appletvos $1 $AUDIO_FLAG clean
 
     cp -r out/appletvos_$1/librive_harfbuzz.a $DEV_SCRIPT_DIR/../dependencies/$1/librive_harfbuzz_appletvos.a
     cp -r out/appletvos_$1/librive_yoga.a $DEV_SCRIPT_DIR/../dependencies/$1/librive_yoga_appletvos.a
@@ -314,7 +324,7 @@ build_runtime_appletvos() {
 
     # Build rive_pls_renderer.
     pushd $RIVE_PLS_DIR
-    premake5 $CANVAS_PREMAKE_ARGS --config=$1 --out=out/appletvos_$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --file=premake5_pls_renderer.lua --with_objc_exceptions --os=ios --variant=appletvos gmake2
+    premake5 $RENDERER_PREMAKE_ARGS --config=$1 --out=out/appletvos_$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --file=premake5_pls_renderer.lua --with_objc_exceptions --os=ios --variant=appletvos gmake2
     make -C out/appletvos_$1 clean
     make -C out/appletvos_$1 -j12 rive_pls_renderer
     popd
@@ -324,7 +334,7 @@ build_runtime_appletvos() {
 
     # Build rive_decoders.
     pushd $RIVE_RUNTIME_DIR/decoders
-    premake5 --file=premake5_v2.lua --config=$1 --out=out/appletvos_$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --os=ios --variant=appletvos --no_rive_jpeg --no_rive_png gmake2
+    premake5 --file=premake5.lua --config=$1 --out=out/appletvos_$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --os=ios --variant=appletvos --no_rive_jpeg --no_rive_png gmake2
     make -C out/appletvos_$1 clean
     make -C out/appletvos_$1 -j12 rive_decoders
     make -C out/appletvos_$1 -j12 libwebp
@@ -334,7 +344,7 @@ build_runtime_appletvos() {
 }
 
 build_runtime_appletvsimulator() {
-    RIVE_OUT=out/appletvsimulator_universal_$1 RIVE_PREMAKE_ARGS="$RIVE_PREMAKE_ARGS" build_rive.sh --file=$RIVE_RUNTIME_DIR/premake5_v2.lua appletvsimulator $1 $AUDIO_FLAG clean
+    RIVE_OUT=out/appletvsimulator_universal_$1 RIVE_PREMAKE_ARGS="$RIVE_PREMAKE_ARGS" build_rive.sh --file=$RIVE_RUNTIME_DIR/premake5.lua appletvsimulator $1 $AUDIO_FLAG clean
 
     cp -r out/appletvsimulator_universal_$1/librive_harfbuzz.a $DEV_SCRIPT_DIR/../dependencies/$1/librive_harfbuzz_appletvsimulator.a
     cp -r out/appletvsimulator_universal_$1/librive_yoga.a $DEV_SCRIPT_DIR/../dependencies/$1/librive_yoga_appletvsimulator.a
@@ -346,7 +356,7 @@ build_runtime_appletvsimulator() {
 
     # Build rive_pls_renderer.
     pushd $RIVE_PLS_DIR
-    premake5 $CANVAS_PREMAKE_ARGS --config=$1 --out=out/appletvsimulator_$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --file=premake5_pls_renderer.lua --with_objc_exceptions --os=ios --variant=appletvsimulator gmake2
+    premake5 $RENDERER_PREMAKE_ARGS --config=$1 --out=out/appletvsimulator_$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --file=premake5_pls_renderer.lua --with_objc_exceptions --os=ios --variant=appletvsimulator gmake2
     make -C out/appletvsimulator_$1 clean
     make -C out/appletvsimulator_$1 -j12 rive_pls_renderer
     popd
@@ -356,7 +366,7 @@ build_runtime_appletvsimulator() {
 
     # Build rive_decoders.
     pushd $RIVE_RUNTIME_DIR/decoders
-    premake5 --file=premake5_v2.lua --config=$1 --out=out/appletvsimulator_$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --os=ios --variant=appletvsimulator --no_rive_jpeg --no_rive_png gmake2
+    premake5 --file=premake5.lua --config=$1 --out=out/appletvsimulator_$1 --arch=universal --scripts=$RIVE_RUNTIME_DIR/build --os=ios --variant=appletvsimulator --no_rive_jpeg --no_rive_png gmake2
     make -C out/appletvsimulator_$1 clean
     make -C out/appletvsimulator_$1 -j12 rive_decoders
     make -C out/appletvsimulator_$1 -j12 libwebp
@@ -371,7 +381,7 @@ build_runtime_maccatalyst() {
         local arch=$2
         
         # Build the rive runtime.
-        RIVE_OUT=out/maccatalyst_${arch}_${config} RIVE_PREMAKE_ARGS="$RIVE_PREMAKE_ARGS" build_rive.sh --file=$RIVE_RUNTIME_DIR/premake5_v2.lua ${config} ${arch} $AUDIO_FLAG --variant=maccatalyst clean
+        RIVE_OUT=out/maccatalyst_${arch}_${config} RIVE_PREMAKE_ARGS="$RIVE_PREMAKE_ARGS" build_rive.sh --file=$RIVE_RUNTIME_DIR/premake5.lua ${config} ${arch} $AUDIO_FLAG --variant=maccatalyst clean
 
         cp -r out/maccatalyst_${arch}_${config}/librive_harfbuzz.a $DEV_SCRIPT_DIR/../dependencies/${config}/librive_harfbuzz_maccatalyst_${arch}.a
         cp -r out/maccatalyst_${arch}_${config}/librive_yoga.a $DEV_SCRIPT_DIR/../dependencies/${config}/librive_yoga_maccatalyst_${arch}.a
@@ -383,7 +393,7 @@ build_runtime_maccatalyst() {
 
         # Build rive_pls_renderer.
         pushd $RIVE_PLS_DIR
-        premake5 $CANVAS_PREMAKE_ARGS --config=${config} --out=out/maccatalyst_${arch}_${config} --arch=${arch} --scripts=$RIVE_RUNTIME_DIR/build --file=premake5_pls_renderer.lua --with_objc_exceptions --os=macosx --variant=maccatalyst gmake2
+        premake5 $RENDERER_PREMAKE_ARGS --config=${config} --out=out/maccatalyst_${arch}_${config} --arch=${arch} --scripts=$RIVE_RUNTIME_DIR/build --file=premake5_pls_renderer.lua --with_objc_exceptions --os=macosx --variant=maccatalyst gmake2
         make -C out/maccatalyst_${arch}_${config} clean
         make -C out/maccatalyst_${arch}_${config} -j12 rive_pls_renderer
         popd
@@ -392,7 +402,7 @@ build_runtime_maccatalyst() {
 
         # Build rive_decoders.
         pushd $RIVE_RUNTIME_DIR/decoders
-        premake5 --file=premake5_v2.lua --config=${config} --out=out/maccatalyst_${arch}_${config} --arch=${arch} --scripts=$RIVE_RUNTIME_DIR/build --os=macosx --no_rive_jpeg --no_rive_png --no_rive_webp --variant=maccatalyst gmake2
+        premake5 --file=premake5.lua --config=${config} --out=out/maccatalyst_${arch}_${config} --arch=${arch} --scripts=$RIVE_RUNTIME_DIR/build --os=macosx --no_rive_jpeg --no_rive_png --no_rive_webp --variant=maccatalyst gmake2
         make -C out/maccatalyst_${arch}_${config} clean
         make -C out/maccatalyst_${arch}_${config} -j12 rive_decoders
         popd
