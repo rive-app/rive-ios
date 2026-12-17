@@ -5,13 +5,21 @@ test_ios_simulator() {
     # xcodebuild test requires a concrete device (generic "Any iOS Simulator" is not allowed).
     # Discover the first available iOS Simulator for this workspace/scheme.
     echo "Discovering available iOS Simulator destination..."
-    DEST=$(xcodebuild -showdestinations -workspace Rive.xcworkspace -scheme RiveRuntime 2>/dev/null | \
-        grep "platform:iOS Simulator" | grep -v "placeholder" | grep "id:" | head -1)
+    DESTS=$(mktemp)
+    trap 'rm -f "$DESTS"' EXIT
+    if ! xcodebuild -showdestinations -workspace Rive.xcworkspace -scheme RiveRuntime >"$DESTS" 2>&1; then
+        echo "xcodebuild -showdestinations failed:"
+        cat "$DESTS"
+        xcrun simctl list runtimes || true
+        exit 1
+    fi
+    DEST=$(grep "platform:iOS Simulator" "$DESTS" | grep -v "placeholder" | grep "id:" | head -1 || true)
     echo "Matched destination line: ${DEST:-(none)}"
     DEST_ID=$(echo "$DEST" | sed 's/.*id: *\([^,}]*\).*/\1/' | tr -d ' ')
     if [[ -z "$DEST_ID" ]]; then
-        echo "No iOS Simulator destination found (could not parse id). Available iOS Simulator destinations:"
-        xcodebuild -showdestinations -workspace Rive.xcworkspace -scheme RiveRuntime 2>/dev/null | grep "platform:iOS Simulator" || true
+        echo "No iOS Simulator destination found (could not parse id). xcodebuild -showdestinations output:"
+        cat "$DESTS"
+        xcrun simctl list runtimes || true
         exit 1
     fi
     echo "Using iOS Simulator destination id: $DEST_ID"
