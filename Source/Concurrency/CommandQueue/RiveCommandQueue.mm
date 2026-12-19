@@ -1031,6 +1031,11 @@ public:
       uint64_t requestId,
       rive::CommandQueue::FocusState focusState) override;
 
+  virtual void onPointerLockWanted(
+      const rive::StateMachineHandle handle,
+      bool wanted,
+      int pointerId) override;
+
 private:
   __weak id<RiveStateMachineListener> _observer;
 };
@@ -1126,6 +1131,13 @@ void _StateMachineListener::onFocusStateReceived(
                           requestID:requestId
                          focusState:objcFocusState];
   }
+}
+
+void _StateMachineListener::onPointerLockWanted(
+    const rive::StateMachineHandle handle, bool wanted, int pointerId)
+{
+  [_observer onPointerLockWanted:reinterpret_cast<uint64_t>(handle)
+                          wanted:wanted];
 }
 
 // MARK: - Internal File Listener Implementation
@@ -2651,6 +2663,49 @@ void _AudioListener::onAudioSourceDeleted(
     rive::CommandQueue::PointerEvent cppEvent = RivePointerEventToCpp(
         id, position, screenBounds, fit, alignment, scaleFactor);
     self->_commandQueue->pointerExit(handle, cppEvent, requestID);
+  }];
+}
+
+- (void)canLockPointer:(uint64_t)stateMachineHandle
+                 value:(BOOL)value
+             requestID:(uint64_t)requestID
+{
+  [self executeCommand:^{
+    self->_commandQueue->canLockPointer(
+        reinterpret_cast<rive::StateMachineHandle>(stateMachineHandle),
+        value,
+        requestID);
+  }];
+}
+
+- (void)pointerLockChanged:(uint64_t)stateMachineHandle
+                    locked:(BOOL)locked
+                 requestID:(uint64_t)requestID
+{
+  [self executeCommand:^{
+    self->_commandQueue->pointerLockChanged(
+        reinterpret_cast<rive::StateMachineHandle>(stateMachineHandle),
+        locked,
+        requestID);
+  }];
+}
+
+- (void)pointerMoveRelative:(uint64_t)stateMachineHandle
+                         id:(int)id
+                   movement:(CGPoint)movement
+               screenBounds:(CGSize)screenBounds
+                        fit:(RiveConfigurationFit)fit
+                  alignment:(RiveConfigurationAlignment)alignment
+                scaleFactor:(float)scaleFactor
+                  requestID:(uint64_t)requestID
+{
+  [self executeCommand:^{
+    auto handle = reinterpret_cast<rive::StateMachineHandle>(
+        stateMachineHandle);
+    rive::CommandQueue::PointerEvent cppEvent = RivePointerEventToCpp(
+        id, CGPointZero, screenBounds, fit, alignment, scaleFactor);
+    cppEvent.movement = rive::Vec2D(movement.x, movement.y);
+    self->_commandQueue->pointerMoveRelative(handle, cppEvent, requestID);
   }];
 }
 

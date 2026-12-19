@@ -44,6 +44,10 @@ NS_SWIFT_NAME(StateMachineListener)
                    requestID:(uint64_t)requestID
                   focusState:(RiveCommandQueueFocusState*)focusState;
 
+/// A drag or script asks for the pointer lock, or gives it up. Answer an ask
+/// with pointerLockChanged.
+- (void)onPointerLockWanted:(uint64_t)stateMachineHandle wanted:(BOOL)wanted;
+
 @end
 
 NS_ASSUME_NONNULL_END

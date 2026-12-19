@@ -465,6 +465,35 @@ RiveHitResult RiveHitResultFromRuntime(rive::HitResult result)
       rive::Vec2D(touchLocation.x, touchLocation.y), touchID));
 }
 
+// MARK: Pointer lock
+
+- (void)setCanLockPointer:(BOOL)canLockPointer
+{
+  instance->canLockPointer(canLockPointer);
+}
+
+- (NSInteger)pointerLockWanted
+{
+  auto state = instance->pointerLockState();
+  return state.wanted ? state.pointerId : -1;
+}
+
+- (void)pointerLockChanged:(BOOL)locked
+{
+  instance->pointerLockChanged(locked);
+}
+
+- (RiveHitResult)touchMovedBy:(CGPoint)delta touchID:(int)touchID
+{
+  return RiveHitResultFromRuntime(
+      instance->pointerMoveRelative(rive::Vec2D(delta.x, delta.y), 0, touchID));
+}
+
+- (void)setDeviceScale:(CGPoint)scale
+{
+  instance->deviceScale(rive::Vec2D(scale.x, scale.y));
+}
+
 #pragma mark - Data Binding
 
 // Argument named i to not conflict with higher-level private variable named

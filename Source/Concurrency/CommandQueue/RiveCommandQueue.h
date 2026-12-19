@@ -888,6 +888,53 @@ NS_SWIFT_NAME(CommandQueueProtocol)
         scaleFactor:(float)scaleFactor
           requestID:(uint64_t)requestID;
 
+#pragma mark - Pointer Lock
+
+/**
+ * Says the view can lock the pointer. Until then a state machine's every ask
+ * for the lock is refused.
+ *
+ * @param stateMachineHandle The handle of the state machine
+ * @param value Whether the view can lock the pointer
+ * @param requestID The request ID for this operation
+ */
+- (void)canLockPointer:(uint64_t)stateMachineHandle
+                 value:(BOOL)value
+             requestID:(uint64_t)requestID;
+
+/**
+ * Answers a listener's onPointerLockWanted, or says the lock was taken away.
+ *
+ * @param stateMachineHandle The handle of the state machine
+ * @param locked Whether the pointer is locked
+ * @param requestID The request ID for this operation
+ */
+- (void)pointerLockChanged:(uint64_t)stateMachineHandle
+                    locked:(BOOL)locked
+                 requestID:(uint64_t)requestID;
+
+/**
+ * Moves a locked pointer, which has no position, past any edge.
+ *
+ * @param stateMachineHandle The handle of the state machine to receive the
+ * event
+ * @param id Stable pointer identifier for multitouch
+ * @param movement How far the pointer moved in screen coordinates
+ * @param screenBounds The bounds of the coordinate system of the cursor
+ * @param fit The fit the artboard is drawn with
+ * @param alignment The alignment the artboard is drawn with
+ * @param scaleFactor Scale factor for things like retina display (default: 1.0)
+ * @param requestID The request ID for this operation
+ */
+- (void)pointerMoveRelative:(uint64_t)stateMachineHandle
+                         id:(int)id
+                   movement:(CGPoint)movement
+               screenBounds:(CGSize)screenBounds
+                        fit:(RiveConfigurationFit)fit
+                  alignment:(RiveConfigurationAlignment)alignment
+                scaleFactor:(float)scaleFactor
+                  requestID:(uint64_t)requestID;
+
 #pragma mark - Drawing
 
 /**

@@ -172,6 +172,9 @@ class MockCommandQueue: CommandQueueProtocol {
     private(set) var pointerUpCalls: [PointerUpCall] = []
     private var pointerExitStub: ((UInt64, Int32, CGPoint, CGSize, RiveConfigurationFit, RiveConfigurationAlignment, Float, UInt64) -> Void)?
     private(set) var pointerExitCalls: [PointerExitCall] = []
+    private(set) var canLockPointerCalls: [(stateMachineHandle: UInt64, value: Bool)] = []
+    private(set) var pointerLockChangedCalls: [(stateMachineHandle: UInt64, locked: Bool)] = []
+    private(set) var pointerMoveRelativeCalls: [(stateMachineHandle: UInt64, id: Int32, movement: CGPoint)] = []
     
     private var decodeImageStub: ((Data, any RenderImageListener, UInt64) -> UInt64)?
     private(set) var decodeImageCalls: [DecodeImageCall] = []
@@ -928,6 +931,18 @@ class MockCommandQueue: CommandQueueProtocol {
             requestID: requestID
         ))
         pointerExitStub?(stateMachineHandle, id, position, screenBounds, fit, alignment, scaleFactor, requestID)
+    }
+
+    func canLockPointer(_ stateMachineHandle: UInt64, value: Bool, requestID: UInt64) {
+        canLockPointerCalls.append((stateMachineHandle, value))
+    }
+
+    func pointerLockChanged(_ stateMachineHandle: UInt64, locked: Bool, requestID: UInt64) {
+        pointerLockChangedCalls.append((stateMachineHandle, locked))
+    }
+
+    func pointerMoveRelative(_ stateMachineHandle: UInt64, id: Int32, movement: CGPoint, screenBounds: CGSize, fit: RiveConfigurationFit, alignment: RiveConfigurationAlignment, scaleFactor: Float, requestID: UInt64) {
+        pointerMoveRelativeCalls.append((stateMachineHandle, id, movement))
     }
 
     func createDrawKey() -> UInt64 {

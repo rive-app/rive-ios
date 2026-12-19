@@ -494,6 +494,24 @@ class InputHandlerTests: XCTestCase {
         XCTAssertEqual(mockCommandQueue.pointerDownCalls.count, 11)
     }
     
+    // MARK: - Locked pointer
+
+    @MainActor
+    func test_handle_pointerMoveRelative_sendsMovementUnderThePressID() {
+        let (inputHandler, mockCommandQueue, stateMachine) = makeFixture(stateMachineHandle: 123)
+        let event = makePointerEvent(id: "mouse")
+
+        inputHandler.handle(.pointerDown(event), in: stateMachine)
+        inputHandler.handle(.pointerMoveRelative(event, by: CGPoint(x: 3, y: -4)), in: stateMachine)
+
+        XCTAssertEqual(mockCommandQueue.pointerMoveCalls.count, 0)
+        XCTAssertEqual(mockCommandQueue.pointerMoveRelativeCalls.count, 1)
+        let move = mockCommandQueue.pointerMoveRelativeCalls.first
+        XCTAssertEqual(move?.stateMachineHandle, 123)
+        XCTAssertEqual(move?.id, mockCommandQueue.pointerDownCalls.first?.id)
+        XCTAssertEqual(move?.movement, CGPoint(x: 3, y: -4))
+    }
+
     // MARK: - Helpers
     
     @MainActor

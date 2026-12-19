@@ -213,6 +213,9 @@ open class RiveView: RiveRendererView {
     open override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         updateLayoutScaleFactor()
+        if window == nil {
+            releasePointerLock()
+        }
     }
     #else
     open override func didMoveToWindow() {
@@ -225,6 +228,9 @@ open class RiveView: RiveRendererView {
     @objc open func setModel(_ model: RiveModel, autoPlay: Bool = true) throws {
         stopTimer()
         isPlaying = false
+        #if os(macOS)
+        releasePointerLock()
+        #endif
         riveModel = model
         #if os(iOS) || os(visionOS) || os(tvOS)
             isOpaque = false
@@ -287,6 +293,9 @@ open class RiveView: RiveRendererView {
             }
             isPlaying = false
         }
+        #if os(macOS)
+        releasePointerLock()
+        #endif
     }
     
     /// Asks the render loop to stop on the next cycle
@@ -295,6 +304,9 @@ open class RiveView: RiveRendererView {
 
         playerDelegate?.player(stoppedWithModel: riveModel)
         isPlaying = false
+        #if os(macOS)
+        releasePointerLock()
+        #endif
         
         reset()
     }
@@ -410,6 +422,9 @@ open class RiveView: RiveRendererView {
             }
 
             stateMachine.viewModelInstance?.updateListeners()
+            #if os(macOS)
+            syncPointerLock()
+            #endif
         } else if let animation = riveModel?.animation {
             isPlaying = animation.advance(by: delta) && wasPlaying
 
@@ -803,16 +818,81 @@ open class RiveView: RiveRendererView {
                 alignment: alignment
             )
 
+            stateMachine.setCanLockPointer(true)
+            let perPoint = artboardUnitsPerPoint(artboard)
+            if perPoint.x > 0 && perPoint.y > 0 {
+                let pixelsPerPoint = window?.backingScaleFactor ?? 1
+                stateMachine.setDeviceScale(CGPoint(x: pixelsPerPoint / perPoint.x, y: pixelsPerPoint / perPoint.y))
+            }
             stateMachineAction(stateMachine, artboardLocation)
             if advanceImmediately {
                 advanceStateMachine(by: 0)
             }
             play()
+            syncPointerLock()
 
             // We send back the touch location in NSView coordinates because
             // users cannot query or manually control the coordinates of elements
             // in the Artboard. So that information would be of no use.
             delegateAction?(artboard, location)
+        }
+
+        // MARK: Pointer lock
+
+        private let pointerLock = PointerLock()
+
+        private func artboardUnitsPerPoint(_ artboard: RiveArtboard) -> CGPoint {
+            let bounds = artboard.bounds()
+            let origin = artboardLocation(fromTouchLocation: .zero, inArtboard: bounds, fit: fit, alignment: alignment)
+            let unit = artboardLocation(
+                fromTouchLocation: CGPoint(x: 1, y: 1),
+                inArtboard: bounds,
+                fit: fit,
+                alignment: alignment
+            )
+            return CGPoint(x: unit.x - origin.x, y: unit.y - origin.y)
+        }
+
+        /// Hides and frees the cursor to match what the state machine's drags and scripts want.
+        private func syncPointerLock() {
+            guard let stateMachine = riveModel?.stateMachine, stateMachine.pointerLockWanted() >= 0 else {
+                pointerLock.unlock()
+                return
+            }
+            guard !pointerLock.isLocked else { return }
+            let locked = pointerLock.lock(
+                for: self,
+                moved: { [weak self] in self?.movePointerLocked($0) },
+                lost: { [weak self] in
+                    self?.riveModel?.stateMachine?.pointerLockChanged(false)
+                    // A stopped view would not draw the drag it just lost.
+                    self?.play()
+                }
+            )
+            stateMachine.pointerLockChanged(locked)
+        }
+
+        /// Frees the cursor and tells the state machine it lost the pointer.
+        private func releasePointerLock() {
+            guard pointerLock.isLocked else { return }
+            pointerLock.unlock()
+            riveModel?.stateMachine?.pointerLockChanged(false)
+        }
+
+        private func movePointerLocked(_ event: NSEvent) {
+            guard let artboard = riveModel?.artboard,
+                  let stateMachine = riveModel?.stateMachine,
+                  stateMachine.pointerLockWanted() >= 0
+            else {
+                pointerLock.unlock()
+                return
+            }
+            let perPoint = artboardUnitsPerPoint(artboard)
+            _ = stateMachine.touchMoved(
+                by: CGPoint(x: event.deltaX * perPoint.x, y: event.deltaY * perPoint.y),
+                touchID: Int32(stateMachine.pointerLockWanted())
+            )
+            play()
         }
     #endif
     

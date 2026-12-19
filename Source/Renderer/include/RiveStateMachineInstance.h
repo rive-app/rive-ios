@@ -202,6 +202,29 @@ DEPRECATED_MSG_ATTRIBUTE(
 - (RiveHitResult)touchExitedAtLocation:(CGPoint)touchLocation
                                touchID:(int)touchID;
 
+// MARK: Pointer lock
+
+/// Says the view driving this StateMachineInstance can lock the pointer. Until
+/// then a drag or script that asks for the lock is refused.
+- (void)setCanLockPointer:(BOOL)canLockPointer;
+
+/// The touch ID of the pointer a drag or script wants locked, or -1. Check it
+/// after touch events, and answer with pointerLockChanged.
+- (NSInteger)pointerLockWanted;
+
+/// Answers pointerLockWanted, or says the lock was taken away.
+- (void)pointerLockChanged:(BOOL)locked;
+
+/// Moves the locked pointer past any edge.
+/// @param delta How far it moved, in the coordinate space of the animating
+/// artboard
+/// @param touchID The touch ID pointerLockWanted gave
+- (RiveHitResult)touchMovedBy:(CGPoint)delta touchID:(int)touchID;
+
+/// Says how many pixels an artboard unit is drawn at on each axis, which
+/// scripts need to read a pointer's movement on screen.
+- (void)setDeviceScale:(CGPoint)scale;
+
 // MARK: - Data Binding
 
 /// Binds an instance of a view model to the state machine for updates.

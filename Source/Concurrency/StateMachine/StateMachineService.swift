@@ -28,6 +28,7 @@ final class StateMachineService: NSObject, StateMachineListener {
     private var requests: [UInt64: PendingRequest] = [:]
     private var settledContinuations: [UInt64: [UUID: AsyncStream<Void>.Continuation]] = [:]
     private var semanticsDiffContinuations: [UInt64: [UUID: AsyncStream<SemanticsDiff>.Continuation]] = [:]
+    private var pointerLockHandlers: [UInt64: (Bool) -> Void] = [:]
 
     #if TESTING
     var onContinuationRemoved: (() -> Void)?
@@ -201,7 +202,30 @@ final class StateMachineService: NSObject, StateMachineListener {
 
     @MainActor
     func deleteStateMachineListener(_ stateMachine: StateMachine.StateMachineHandle) {
+        pointerLockHandlers.removeValue(forKey: stateMachine)
         dependencies.commandQueue.deleteStateMachineListener(stateMachine)
+    }
+
+    /// Says whether a view can lock the pointer for a state machine, which refuses every ask until then.
+    ///
+    /// - Parameters:
+    ///   - stateMachine: The handle of the state machine.
+    ///   - handler: Hears each ask for the lock and each release. Pass `nil` to stop locking.
+    @MainActor
+    func observePointerLock(
+        for stateMachine: StateMachine.StateMachineHandle,
+        _ handler: ((Bool) -> Void)?
+    ) {
+        pointerLockHandlers[stateMachine] = handler
+        let requestID = dependencies.commandQueue.nextRequestID
+        dependencies.commandQueue.canLockPointer(stateMachine, value: handler != nil, requestID: requestID)
+    }
+
+    /// Answers an ask for the pointer lock, or says the lock was taken away.
+    @MainActor
+    func pointerLockChanged(_ stateMachine: StateMachine.StateMachineHandle, locked: Bool) {
+        let requestID = dependencies.commandQueue.nextRequestID
+        dependencies.commandQueue.pointerLockChanged(stateMachine, locked: locked, requestID: requestID)
     }
 
     /// Binds a view model instance to a state machine.
@@ -432,6 +456,12 @@ final class StateMachineService: NSObject, StateMachineListener {
                     throwing: StateMachineError.error(error.localizedDescription)
                 )
             }
+        }
+    }
+
+    nonisolated func onPointerLockWanted(_ stateMachineHandle: UInt64, wanted: Bool) {
+        Task { @MainActor in
+            pointerLockHandlers[stateMachineHandle]?(wanted)
         }
     }
 

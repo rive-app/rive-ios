@@ -51,6 +51,12 @@ public class RiveUIView: NativeView, MTKViewDelegate, ScaleProvider, DisplayLink
 
             if oldValue != nil { keyboardFocusDelegate?.viewDidCancelKeyboardFocusRequest(self) }
 
+            #if os(macOS) && !RIVE_MAC_CATALYST
+            releasePointerLock(of: oldValue)
+            oldValue?.stateMachine.observePointerLock(nil)
+            rive?.stateMachine.observePointerLock { [weak self] in self?.pointerLockWanted($0) }
+            #endif
+
             setupRive()
         }
     }
@@ -103,6 +109,7 @@ public class RiveUIView: NativeView, MTKViewDelegate, ScaleProvider, DisplayLink
     private var mtkView: PlatformMetalView?
     #if os(macOS) && !RIVE_MAC_CATALYST
     private var contentsScaleObservation: NSKeyValueObservation?
+    private let pointerLock = PointerLock()
     #endif
     private var renderer: (any RiveUIRendererProtocol)?
     private var pendingConfiguration: RiveUIRendererConfiguration?
@@ -187,6 +194,11 @@ public class RiveUIView: NativeView, MTKViewDelegate, ScaleProvider, DisplayLink
             if newValue, newValue != oldValue {
                 keyboardFocusDelegate?.viewDidCancelKeyboardFocusRequest(self)
             }
+            #if os(macOS) && !RIVE_MAC_CATALYST
+            if newValue {
+                releasePointerLock(of: rive)
+            }
+            #endif
             controller?.isPaused = newValue
             #if !os(macOS) || RIVE_MAC_CATALYST
             displayLink?.isPaused = newValue
@@ -397,6 +409,7 @@ public class RiveUIView: NativeView, MTKViewDelegate, ScaleProvider, DisplayLink
     public override func viewWillMove(toWindow newWindow: NSWindow?) {
         if window != nil, window !== newWindow {
             keyboardFocusDelegate?.viewDidCancelKeyboardFocusRequest(self)
+            releasePointerLock(of: rive)
         }
         super.viewWillMove(toWindow: newWindow)
     }
@@ -825,6 +838,7 @@ public class RiveUIView: NativeView, MTKViewDelegate, ScaleProvider, DisplayLink
 
     private func handlePointerEvent(
         from event: NSEvent,
+        button: Int? = nil,
         with inputType: (PointerEvent) -> Input
     ) {
         guard let rive,
@@ -846,7 +860,7 @@ public class RiveUIView: NativeView, MTKViewDelegate, ScaleProvider, DisplayLink
         )
 
         let event = PointerEvent(
-            id: AnyHashable(event.buttonNumber),
+            id: AnyHashable(button ?? event.buttonNumber),
             position: position,
             bounds: drawableSize,
             fit: fitBridge.fit,
@@ -854,6 +868,37 @@ public class RiveUIView: NativeView, MTKViewDelegate, ScaleProvider, DisplayLink
             scaleFactor: Float(fitBridge.scaleFactor)
         )
         controller.handleInput(inputType(event))
+    }
+
+    // MARK: Pointer lock
+
+    /// Hides and frees the cursor when the state machine's drag or script asks, and gives it back when they let go.
+    private func pointerLockWanted(_ wanted: Bool) {
+        guard wanted, let stateMachine = rive?.stateMachine else {
+            pointerLock.unlock()
+            return
+        }
+        guard !pointerLock.isLocked else { return }
+        let locked = !isPaused && pointerLock.lock(
+            for: self,
+            moved: { [weak self] in self?.movePointerLocked($0) },
+            lost: { [weak self] in self?.rive?.stateMachine.pointerLockChanged(false) }
+        )
+        stateMachine.pointerLockChanged(locked)
+    }
+
+    /// Frees the cursor and tells the state machine it lost the pointer.
+    private func releasePointerLock(of rive: Rive?) {
+        guard pointerLock.isLocked else { return }
+        pointerLock.unlock()
+        rive?.stateMachine.pointerLockChanged(false)
+    }
+
+    private func movePointerLocked(_ event: NSEvent) {
+        let scale = mtkView?.layer?.contentsScale ?? 1
+        let movement = CGPoint(x: event.deltaX * scale, y: event.deltaY * scale)
+        // The lock is the left button's pointer, though another button drags.
+        handlePointerEvent(from: event, button: 0, with: { .pointerMoveRelative($0, by: movement) })
     }
 #endif
 

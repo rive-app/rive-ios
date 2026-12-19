@@ -720,6 +720,35 @@ class StateMachineTests: XCTestCase {
         }
     }
 
+    // MARK: - Pointer lock
+
+    @MainActor
+    func test_observePointerLock_hearsAsksUntilStopped() async {
+        let mockCommandQueue = MockCommandQueue()
+        let stateMachineService = StateMachineService(dependencies: .init(commandQueue: mockCommandQueue))
+        let dependencies = StateMachine.Dependencies(stateMachineService: stateMachineService)
+        let stateMachine = StateMachine(dependencies: dependencies, stateMachineHandle: 123)
+
+        var heard: [Bool] = []
+        let asked = expectation(description: "hears the ask")
+        stateMachine.observePointerLock {
+            heard.append($0)
+            asked.fulfill()
+        }
+        stateMachineService.onPointerLockWanted(123, wanted: true)
+        await fulfillment(of: [asked], timeout: 1.0)
+        stateMachine.pointerLockChanged(true)
+
+        stateMachine.observePointerLock(nil)
+        stateMachineService.onPointerLockWanted(123, wanted: false)
+        await Task.yield()
+
+        XCTAssertEqual(heard, [true])
+        XCTAssertEqual(mockCommandQueue.canLockPointerCalls.map(\.value), [true, false])
+        XCTAssertEqual(mockCommandQueue.canLockPointerCalls.map(\.stateMachineHandle), [123, 123])
+        XCTAssertEqual(mockCommandQueue.pointerLockChangedCalls.map(\.locked), [true])
+    }
+
     // MARK: - Streams
 
     @MainActor

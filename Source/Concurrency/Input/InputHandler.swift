@@ -17,6 +17,8 @@ enum Input {
     case pointerDown(PointerEvent)
     case pointerMove(PointerEvent)
     case pointerExit(PointerEvent)
+    /// A locked pointer moved by an amount in the event's coordinate system; its position is unread.
+    case pointerMoveRelative(PointerEvent, by: CGPoint)
 }
 
 /// A struct containing pointer event information.
@@ -86,6 +88,22 @@ final class InputHandler {
             RiveLog.trace(tag: .view, "[RiveUIView] Handling pointer exit event")
             send(dependencies.commandQueue.pointerExit, id: id, with: event, in: stateMachine)
             idPool.remove(event.id)
+        case .pointerMoveRelative(let event, let movement):
+            guard let id = idPool.add(event.id) else {
+                RiveLog.warning(tag: .view, "[RiveUIView] Dropping locked pointer move event: no available pointer IDs")
+                return false
+            }
+            RiveLog.trace(tag: .view, "[RiveUIView] Handling locked pointer move event")
+            dependencies.commandQueue.pointerMoveRelative(
+                stateMachine.stateMachineHandle,
+                id: id,
+                movement: movement,
+                screenBounds: event.bounds,
+                fit: event.fit,
+                alignment: event.alignment,
+                scaleFactor: event.scaleFactor,
+                requestID: dependencies.commandQueue.nextRequestID
+            )
         }
         return true
     }

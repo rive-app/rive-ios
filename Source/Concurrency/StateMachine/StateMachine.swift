@@ -113,6 +113,18 @@ public final class StateMachine: Equatable, Sendable {
         return dependencies.stateMachineService.settledStream(for: stateMachineHandle)
     }
 
+    /// Says whether a view can lock the pointer, and hears each ask for the lock and each release.
+    @MainActor
+    func observePointerLock(_ handler: ((Bool) -> Void)?) {
+        dependencies.stateMachineService.observePointerLock(for: stateMachineHandle, handler)
+    }
+
+    /// Answers an ask for the pointer lock, or says the lock was taken away.
+    @MainActor
+    func pointerLockChanged(_ locked: Bool) {
+        dependencies.stateMachineService.pointerLockChanged(stateMachineHandle, locked: locked)
+    }
+
     @MainActor
     var hasActiveListeners: Bool {
         return dependencies.stateMachineService.hasActiveListeners()
