@@ -11,6 +11,7 @@ test_ios_simulator() {
         echo "xcodebuild -showdestinations failed:"
         cat "$DESTS"
         xcrun simctl list runtimes || true
+        xcrun simctl list devices available || true
         exit 1
     fi
     DEST=$(grep "platform:iOS Simulator" "$DESTS" | grep -v "placeholder" | grep "id:" | head -1 || true)
@@ -20,6 +21,7 @@ test_ios_simulator() {
         echo "No iOS Simulator destination found (could not parse id). xcodebuild -showdestinations output:"
         cat "$DESTS"
         xcrun simctl list runtimes || true
+        xcrun simctl list devices available || true
         exit 1
     fi
     echo "Using iOS Simulator destination id: $DEST_ID"
