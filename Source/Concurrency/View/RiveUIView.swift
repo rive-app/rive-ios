@@ -146,7 +146,7 @@ public class RiveUIView: NativeView, MTKViewDelegate, ScaleProvider, DisplayLink
 #if canImport(UIKit) || RIVE_MAC_CATALYST
         return traitCollection.displayScale
 #else
-        return NSScreen.main?.backingScaleFactor ?? 1
+        return window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1
 #endif
     }
 

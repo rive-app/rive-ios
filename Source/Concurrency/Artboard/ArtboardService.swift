@@ -169,6 +169,16 @@ final class ArtboardService: NSObject, ArtboardListener {
         dependencies.commandQueue.setArtboardVolume(artboard, volume: volume, requestID: requestID)
     }
 
+    /// Sets the display scale of an artboard.
+    ///
+    /// Delegates to the command queue. No listener callback is invoked for this operation.
+    @MainActor
+    func setDisplayScale(of artboard: Artboard.ArtboardHandle, scale: Float) {
+        RiveLog.debug(tag: .artboard, "\(Self.context(artboard)) Setting display scale to \(scale)")
+        let requestID = dependencies.commandQueue.nextRequestID
+        dependencies.commandQueue.setArtboardDisplayScale(artboard, scale: scale, requestID: requestID)
+    }
+
     /// Retrieves the current volume of an artboard.
     ///
     /// The request's continuation is resumed when `onArtboardVolumeReceived` is called.

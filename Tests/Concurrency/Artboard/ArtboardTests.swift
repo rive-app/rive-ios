@@ -770,6 +770,34 @@ class ArtboardTests: XCTestCase {
     }
 
     @MainActor
+    func test_setDisplayScale_callsSetArtboardDisplayScale() {
+        let mockCommandQueue = MockCommandQueue()
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
+        let dependencies = Artboard.Dependencies(artboardService: artboardService)
+        let artboard = Artboard(dependencies: dependencies, artboardHandle: 42)
+
+        artboard.setDisplayScale(2)
+
+        XCTAssertEqual(mockCommandQueue.setArtboardDisplayScaleCalls.count, 1)
+        XCTAssertEqual(mockCommandQueue.setArtboardDisplayScaleCalls.first?.artboardHandle, 42)
+        XCTAssertEqual(mockCommandQueue.setArtboardDisplayScaleCalls.first?.scale, 2)
+    }
+
+    @MainActor
+    func test_setDisplayScale_ignoresScalesThatAreNotFiniteAndPositive() {
+        let mockCommandQueue = MockCommandQueue()
+        let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))
+        let dependencies = Artboard.Dependencies(artboardService: artboardService)
+        let artboard = Artboard(dependencies: dependencies, artboardHandle: 42)
+
+        for scale: Float in [0, -1, .nan, .infinity] {
+            artboard.setDisplayScale(scale)
+        }
+
+        XCTAssertTrue(mockCommandQueue.setArtboardDisplayScaleCalls.isEmpty)
+    }
+
+    @MainActor
     func test_volume_returnsVolumeFromCallback() async throws {
         let mockCommandQueue = MockCommandQueue()
         let artboardService = ArtboardService(dependencies: .init(commandQueue: mockCommandQueue))

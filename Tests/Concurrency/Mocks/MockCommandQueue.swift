@@ -117,6 +117,7 @@ class MockCommandQueue: CommandQueueProtocol {
     private(set) var setArtboardVolumeCalls: [SetArtboardVolumeCall] = []
     private var requestArtboardVolumeStub: ((UInt64, UInt64) -> Void)?
     private(set) var requestArtboardVolumeCalls: [RequestArtboardVolumeCall] = []
+    private(set) var setArtboardDisplayScaleCalls: [SetArtboardDisplayScaleCall] = []
     private var requestArtboardSizeStub: ((UInt64, UInt64) -> Void)?
     private(set) var requestArtboardSizeCalls: [RequestArtboardSizeCall] = []
     private var advanceStateMachineStub: ((UInt64, TimeInterval, UInt64) -> Void)?
@@ -650,6 +651,10 @@ class MockCommandQueue: CommandQueueProtocol {
     func requestArtboardVolume(_ artboardHandle: UInt64, requestID: UInt64) {
         requestArtboardVolumeCalls.append(RequestArtboardVolumeCall(artboardHandle: artboardHandle, requestID: requestID))
         requestArtboardVolumeStub?(artboardHandle, requestID)
+    }
+
+    func setArtboardDisplayScale(_ artboardHandle: UInt64, scale: Float, requestID: UInt64) {
+        setArtboardDisplayScaleCalls.append(SetArtboardDisplayScaleCall(artboardHandle: artboardHandle, scale: scale, requestID: requestID))
     }
 
     func requestArtboardSize(_ artboardHandle: UInt64, requestID: UInt64) {
@@ -1531,6 +1536,12 @@ extension MockCommandQueue {
 
     struct RequestArtboardVolumeCall {
         let artboardHandle: UInt64
+        let requestID: UInt64
+    }
+
+    struct SetArtboardDisplayScaleCall {
+        let artboardHandle: UInt64
+        let scale: Float
         let requestID: UInt64
     }
 

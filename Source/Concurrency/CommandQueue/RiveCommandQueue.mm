@@ -2483,6 +2483,16 @@ void _AudioListener::onAudioSourceDeleted(
   }];
 }
 
+- (void)setArtboardDisplayScale:(uint64_t)artboardHandle
+                          scale:(float)scale
+                      requestID:(uint64_t)requestID
+{
+  [self executeCommand:^{
+    auto handle = reinterpret_cast<rive::ArtboardHandle>(artboardHandle);
+    self->_commandQueue->setArtboardDisplayScale(handle, scale, requestID);
+  }];
+}
+
 - (void)requestArtboardSize:(uint64_t)artboardHandle
                   requestID:(uint64_t)requestID
 {

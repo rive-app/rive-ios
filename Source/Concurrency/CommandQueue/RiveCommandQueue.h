@@ -482,6 +482,17 @@ NS_SWIFT_NAME(CommandQueueProtocol)
                     requestID:(uint64_t)requestID;
 
 /**
+ * Sets the display scale of an artboard.
+ *
+ * @param artboardHandle The artboard handle of the artboard to modify
+ * @param scale Device pixels per layout point
+ * @param requestID The request ID for this operation
+ */
+- (void)setArtboardDisplayScale:(uint64_t)artboardHandle
+                          scale:(float)scale
+                      requestID:(uint64_t)requestID;
+
+/**
  * Requests the current size of an artboard.
  *
  * @param artboardHandle The artboard handle of the artboard to query

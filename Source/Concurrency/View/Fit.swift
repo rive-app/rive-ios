@@ -59,6 +59,15 @@ public enum Fit: Equatable, Sendable {
             return (.layout, .center, scaleFactor)
         }
     }
+
+    /// Device pixels per layout point for this fit.
+    @MainActor
+    func displayScale(from provider: ScaleProvider) -> CGFloat {
+        if case .layout = self {
+            return bridged(from: provider).scaleFactor
+        }
+        return provider.nativeScale ?? provider.displayScale
+    }
 }
 
 /// An enum that defines the alignment of an artboard within its rendering bounds.

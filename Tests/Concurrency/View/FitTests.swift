@@ -102,5 +102,31 @@ class FitTests: XCTestCase {
         XCTAssertEqual(result.alignment, .center)
         XCTAssertEqual(result.scaleFactor, CGFloat(explicitScale), accuracy: 0.0001)
     }
+
+    @MainActor
+    func test_displayScale_layout_usesLayoutScaleFactor() {
+        let provider = MockScaleProvider(nativeScale: 2.5, displayScale: 3)
+        XCTAssertEqual(Fit.layout(scaleFactor: .explicit(1.75)).displayScale(from: provider), 1.75, accuracy: 0.0001)
+        XCTAssertEqual(Fit.layout(scaleFactor: .automatic).displayScale(from: provider), 2.5, accuracy: 0.0001)
+    }
+
+    @MainActor
+    func test_displayScale_nonLayout_usesProviderScale() {
+        let fits: [Fit] = [
+            .fill(alignment: .center),
+            .contain(alignment: .center),
+            .cover(alignment: .center),
+            .fitWidth(alignment: .center),
+            .fitHeight(alignment: .center),
+            .none(alignment: .center),
+            .scaleDown(alignment: .center)
+        ]
+        for fit in fits {
+            let withNativeScale = MockScaleProvider(nativeScale: 2.5, displayScale: 3)
+            XCTAssertEqual(fit.displayScale(from: withNativeScale), 2.5, accuracy: 0.0001)
+            let withoutNativeScale = MockScaleProvider(nativeScale: nil, displayScale: 3)
+            XCTAssertEqual(fit.displayScale(from: withoutNativeScale), 3, accuracy: 0.0001)
+        }
+    }
     
 }

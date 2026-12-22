@@ -15,6 +15,9 @@ private struct RiveUIRendererConfigurationScaleProvider: ScaleProvider {
 public extension RiveUIRendererConfiguration {
     /// Builds a renderer configuration from a `Rive` instance,
     /// resolving fit, alignment, and scale factor internally.
+    ///
+    /// Unlike a Rive view, this doesn't set the artboard's display scale; call
+    /// ``Artboard/setDisplayScale(_:)`` for layout scripts to receive one.
     @MainActor
     init(
         rive: Rive,

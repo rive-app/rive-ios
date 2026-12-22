@@ -82,6 +82,7 @@ final class RiveController {
     private var hasProcessedFirstDraw = false
     private var wasOnscreen = false
     private var lastDrawnDrawableSize: CGSize?
+    private var lastSentDisplayScale: CGFloat?
 
     private let focusController: FocusController
     private let keyboardController: KeyboardController
@@ -248,6 +249,7 @@ final class RiveController {
          | Settled && becameOnscreen                             | No                               | Yes   |
          | Paused && drawable size changed                       | If unsettled or layout, delta 0  | Yes   |
          | Settled && drawable size changed                      | Layout only, delta 0             | Yes   |
+         | Unpaused && display scale changed && !first frame     | Yes (unsettles)                  | Yes   |
          */
         // Track visibility transitions so settled views can redraw once when they return onscreen.
         let becameOnscreen = wasOnscreen == false && isOnscreen
@@ -256,11 +258,22 @@ final class RiveController {
         // Track drawable-size changes so settled views can redraw once on resize.
         let drawableSizeChanged = lastDrawnDrawableSize != nil && lastDrawnDrawableSize != drawableSize
 
-        // Apply .layout fit's artboard size on first frame and on resize,
-        // passing the resolved layout scale so `.automatic` (Retina / backing
-        // scale) and explicit non-unit scale factors size the artboard correctly.
+        // Track display scale changes so settled views advance for their scripts to respond.
+        let displayScale = rive.fit.displayScale(from: scaleProvider)
+        let displayScaleChanged = displayScale != lastSentDisplayScale
+        if displayScaleChanged {
+            // Ahead of the size below, so the layout it triggers uses the new scale.
+            rive.artboard.setDisplayScale(Float(displayScale))
+            lastSentDisplayScale = displayScale
+            // The first frame advances anyway.
+            if hasProcessedFirstDraw {
+                markDirty()
+            }
+        }
+
+        // Apply .layout fit's artboard size on first frame, on resize, and on a display scale change.
         var needsLayoutUpdate = false
-        if case .layout = rive.fit, lastDrawnDrawableSize != drawableSize {
+        if case .layout = rive.fit, lastDrawnDrawableSize != drawableSize || displayScaleChanged {
             let fitBridge = rive.fit.bridged(from: scaleProvider)
             rive.artboard.setSize(drawableSize, scale: Float(fitBridge.scaleFactor))
             needsLayoutUpdate = isOnscreen && drawableSizeChanged
@@ -392,10 +405,15 @@ final class RiveController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] fit in
                 guard let self else { return }
+                let provider: ScaleProvider = delegate ?? FallbackScaleProvider()
+                let displayScale = fit.displayScale(from: provider)
+                if displayScale != lastSentDisplayScale {
+                    rive.artboard.setDisplayScale(Float(displayScale))
+                    lastSentDisplayScale = displayScale
+                }
                 if case .layout = fit {
                     RiveLog.debug(tag: .view, "[RiveUIView] Applying layout fit to artboard size")
                     let drawableSize = delegate?.drawableSize ?? .zero
-                    let provider: ScaleProvider = delegate ?? FallbackScaleProvider()
                     let scale = fit.bridged(from: provider).scaleFactor
                     rive.artboard.setSize(drawableSize, scale: Float(scale))
                 } else {

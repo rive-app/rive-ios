@@ -212,6 +212,20 @@ public final class Artboard: Equatable, Sendable {
         dependencies.artboardService.setVolume(of: artboardHandle, volume: volume)
     }
 
+    /// Sets the device pixels per layout point reported to this artboard's layout scripts.
+    ///
+    /// A Rive view showing this artboard sets this when it first draws and whenever its fit
+    /// or screen scale changes. A scale that isn't finite and greater than zero is ignored.
+    @MainActor
+    public func setDisplayScale(_ scale: Float) {
+        guard scale.isFinite, scale > 0 else {
+            let logContext = Self.logContext(for: artboardHandle)
+            RiveLog.warning(tag: .artboard, "\(logContext) Ignoring display scale \(scale)")
+            return
+        }
+        dependencies.artboardService.setDisplayScale(of: artboardHandle, scale: scale)
+    }
+
     /// Retrieves the current volume of this artboard.
     ///
     /// - Returns: The current volume (0.0 = muted, 1.0 = full volume)

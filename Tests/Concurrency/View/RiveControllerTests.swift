@@ -858,6 +858,172 @@ final class RiveControllerTests: XCTestCase {
     }
 
     @MainActor
+    func test_advance_firstFrame_withLayoutFit_setsDisplayScaleBeforeArtboardSize() async throws {
+        let fixture = try await makeController(
+            dataBind: .none,
+            fit: .layout(scaleFactor: .explicit(2))
+        )
+        await expectSettled(within: fixture)
+        let baseline = fixture.commandQueue.setArtboardSizeCalls.count
+        fixture.commandQueue.stubSetArtboardSize { [weak commandQueue = fixture.commandQueue] _, _, _, _, _ in
+            XCTAssertEqual(commandQueue?.setArtboardDisplayScaleCalls.last?.scale, 2)
+        }
+
+        _ = fixture.controller.advance(
+            now: 10,
+            isOnscreen: true,
+            drawableSize: CGSize(width: 100, height: 200),
+            scaleProvider: MockScaleProvider(nativeScale: 3, displayScale: 1)
+        )
+
+        XCTAssertEqual(fixture.commandQueue.setArtboardSizeCalls.count, baseline + 1)
+        XCTAssertEqual(fixture.commandQueue.setArtboardDisplayScaleCalls.count, 1)
+        let call = try XCTUnwrap(fixture.commandQueue.setArtboardDisplayScaleCalls.last)
+        XCTAssertEqual(call.artboardHandle, 42)
+        XCTAssertEqual(call.scale, 2)
+        XCTAssertTrue(fixture.controller.isSettled)
+    }
+
+    @MainActor
+    func test_advance_firstFrame_withNonLayoutFit_setsProviderDisplayScale() async throws {
+        let fixture = try await makeController(
+            dataBind: .none,
+            fit: .contain(alignment: .center)
+        )
+        await expectSettled(within: fixture)
+
+        _ = fixture.controller.advance(
+            now: 10,
+            isOnscreen: true,
+            drawableSize: CGSize(width: 100, height: 200),
+            scaleProvider: MockScaleProvider(nativeScale: 3, displayScale: 2)
+        )
+
+        XCTAssertEqual(fixture.commandQueue.setArtboardDisplayScaleCalls.map(\.scale), [3])
+    }
+
+    @MainActor
+    func test_advance_whenDisplayScaleUnchanged_doesNotResendDisplayScale() async throws {
+        let fixture = try await makeController(
+            dataBind: .none,
+            fit: .layout(scaleFactor: .explicit(2))
+        )
+        await expectSettled(within: fixture)
+        let frames: [(now: TimeInterval, size: CGSize)] = [
+            (10, CGSize(width: 100, height: 200)),
+            (10.5, CGSize(width: 300, height: 400)),
+            (11, CGSize(width: 300, height: 400))
+        ]
+
+        for frame in frames {
+            _ = fixture.controller.advance(
+                now: frame.now,
+                isOnscreen: true,
+                drawableSize: frame.size,
+                scaleProvider: MockScaleProvider()
+            )
+        }
+
+        XCTAssertEqual(fixture.commandQueue.setArtboardDisplayScaleCalls.map(\.scale), [2])
+    }
+
+    @MainActor
+    func test_advance_whenSettledAndAutomaticScaleChanges_resendsScaleAndArtboardSize() async throws {
+        let fixture = try await makeController(
+            dataBind: .none,
+            fit: .layout(scaleFactor: .automatic)
+        )
+        await expectSettled(within: fixture)
+        let drawableSize = CGSize(width: 300, height: 400)
+        _ = fixture.controller.advance(
+            now: 10,
+            isOnscreen: true,
+            drawableSize: drawableSize,
+            scaleProvider: MockScaleProvider(nativeScale: 2, displayScale: 1)
+        )
+        XCTAssertTrue(fixture.controller.isSettled)
+        let baselineSizes = fixture.commandQueue.setArtboardSizeCalls.count
+        let baselineAdvances = fixture.commandQueue.advanceStateMachineCalls.count
+
+        let configuration = fixture.controller.advance(
+            now: 10.5,
+            isOnscreen: true,
+            drawableSize: drawableSize,
+            scaleProvider: MockScaleProvider(nativeScale: 3, displayScale: 1)
+        )
+
+        XCTAssertNotNil(configuration)
+        XCTAssertFalse(fixture.controller.isSettled)
+        XCTAssertEqual(fixture.commandQueue.setArtboardDisplayScaleCalls.map(\.scale), [2, 3])
+        XCTAssertEqual(fixture.commandQueue.setArtboardSizeCalls.count, baselineSizes + 1)
+        XCTAssertEqual(fixture.commandQueue.setArtboardSizeCalls.last?.scale, 3)
+        XCTAssertEqual(fixture.commandQueue.advanceStateMachineCalls.count, baselineAdvances + 1)
+    }
+
+    @MainActor
+    func test_fitChangedToLayoutWithNewExplicitScale_sendsDisplayScaleBeforeArtboardSize() async throws {
+        let fixture = try await makeController(dataBind: .none)
+        await expectSettled(within: fixture)
+        _ = fixture.controller.advance(
+            now: 10,
+            isOnscreen: true,
+            drawableSize: fixture.delegate.drawableSize,
+            scaleProvider: fixture.delegate
+        )
+        fixture.commandQueue.stubSetArtboardSize { [weak commandQueue = fixture.commandQueue] _, _, _, _, _ in
+            XCTAssertEqual(commandQueue?.setArtboardDisplayScaleCalls.last?.scale, 2)
+        }
+
+        await expectIsSettled(false, within: fixture) {
+            fixture.rive.fit = .layout(scaleFactor: .explicit(2))
+        }
+
+        XCTAssertEqual(fixture.commandQueue.setArtboardDisplayScaleCalls.map(\.scale), [1, 2])
+    }
+
+    @MainActor
+    func test_fitChangedFromLayoutToNonLayout_sendsProviderDisplayScale() async throws {
+        let fixture = try await makeController(
+            dataBind: .none,
+            fit: .layout(scaleFactor: .explicit(3))
+        )
+        await expectSettled(within: fixture)
+        _ = fixture.controller.advance(
+            now: 10,
+            isOnscreen: true,
+            drawableSize: fixture.delegate.drawableSize,
+            scaleProvider: fixture.delegate
+        )
+
+        await expectIsSettled(false, within: fixture) {
+            fixture.rive.fit = .contain(alignment: .center)
+        }
+
+        XCTAssertEqual(fixture.commandQueue.setArtboardDisplayScaleCalls.map(\.scale), [3, 1])
+    }
+
+    @MainActor
+    func test_fitChangedWithSameDisplayScale_doesNotResendDisplayScale() async throws {
+        let fixture = try await makeController(
+            dataBind: .none,
+            fit: .layout(scaleFactor: .explicit(1))
+        )
+        await expectSettled(within: fixture)
+        _ = fixture.controller.advance(
+            now: 10,
+            isOnscreen: true,
+            drawableSize: fixture.delegate.drawableSize,
+            scaleProvider: fixture.delegate
+        )
+
+        await expectIsSettled(false, within: fixture) {
+            fixture.rive.fit = .contain(alignment: .center)
+        }
+
+        XCTAssertEqual(fixture.commandQueue.setArtboardDisplayScaleCalls.map(\.scale), [1])
+    }
+
+    @MainActor
     func test_advance_whenUnsettledAndOffscreenFirstFrame_returnsConfiguration_andAdvances() async throws {
         let fixture = try await makeController(dataBind: .none)
 
