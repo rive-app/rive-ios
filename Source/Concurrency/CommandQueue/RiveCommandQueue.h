@@ -281,15 +281,20 @@ NS_SWIFT_NAME(CommandQueueProtocol)
  * @param data The binary data of the Rive file to load
  * @param deferDecoding Whether eligible file contents decode on first use
  * instead of at import
+ * @param runtimeExtensionGrants Names of registered Rive Runtime Extensions the
+ * file's scripts may call. The grant is released when the file is deleted.
+ * A non-empty list fails the load (onFileError) in builds without the
+ * AnimaScript (WASM) scripting VM.
  * @return A unique file handle identifier that can be used for subsequent
  * operations
  * @note The file handle is only valid for the lifetime of the loaded file.
  *       Once the file is deleted using deleteFile:, the handle becomes invalid.
  */
 - (uint64_t)loadFile:(NSData*)data
-       deferDecoding:(BOOL)deferDecoding
-            observer:(id<RiveFileListener>)observer
-           requestID:(uint64_t)requestID;
+             deferDecoding:(BOOL)deferDecoding
+    runtimeExtensionGrants:(NSArray<NSString*>*)runtimeExtensionGrants
+                  observer:(id<RiveFileListener>)observer
+                 requestID:(uint64_t)requestID;
 
 /**
  * Deletes a previously loaded Rive file.

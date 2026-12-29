@@ -112,6 +112,7 @@ final class CommandQueueMessageDeliveryTests: XCTestCase {
         let fileHandle = commandQueue.loadFile(
             data,
             deferDecoding: false,
+            runtimeExtensionGrants: [],
             observer: listener,
             requestID: commandQueue.nextRequestID
         )

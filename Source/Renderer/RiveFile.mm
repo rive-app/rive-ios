@@ -25,6 +25,8 @@
   rive::rcp<rive::FileAssetLoader> fileAssetLoader;
   RenderContext* _renderContext;
   FallbackFileAssetLoader* _fallbackLoader;
+  /// Grant set passed as FileImportOptions::ffiGrants; released in dealloc.
+  uint32_t _runtimeExtensionGrantSet;
 }
 
 + (uint)majorVersion
@@ -169,6 +171,67 @@
                   byteLength:data.length
                      loadCdn:cdn
            customAssetLoader:customAssetLoader
+                       error:error];
+}
+
+- (nullable instancetype)initWithData:(NSData*)data
+                              loadCdn:(bool)cdn
+               runtimeExtensionGrants:
+                   (NSArray<NSString*>*)runtimeExtensionGrants
+                                error:(NSError**)error
+{
+  return [self initWithData:data
+                     loadCdn:cdn
+           customAssetLoader:^bool(
+               RiveFileAsset* asset, NSData* data, RiveFactory* factory) {
+             return false;
+           }
+      runtimeExtensionGrants:runtimeExtensionGrants
+                       error:error];
+}
+
+- (nullable instancetype)initWithData:(NSData*)data
+                              loadCdn:(bool)cdn
+                    customAssetLoader:(LoadAsset)customAssetLoader
+               runtimeExtensionGrants:
+                   (NSArray<NSString*>*)runtimeExtensionGrants
+                                error:(NSError**)error
+{
+  if (self = [super init])
+  {
+    BOOL ok = [self import:(UInt8*)[data bytes]
+                    byteLength:data.length
+                       loadCdn:cdn
+             customAssetLoader:customAssetLoader
+        runtimeExtensionGrants:runtimeExtensionGrants
+                         error:error];
+    if (!ok)
+    {
+      return nil;
+    }
+    self.isLoaded = true;
+    return self;
+  }
+  return nil;
+}
+
+- (nullable instancetype)initWithResource:(NSString*)resourceName
+                            withExtension:(NSString*)extension
+                                  loadCdn:(bool)cdn
+                   runtimeExtensionGrants:
+                       (NSArray<NSString*>*)runtimeExtensionGrants
+                                    error:(NSError**)error
+{
+  [RiveLogger logLoadingFromResource:[NSString stringWithFormat:@"%@.%@",
+                                                                resourceName,
+                                                                extension]];
+  NSString* filepath = [[NSBundle mainBundle] pathForResource:resourceName
+                                                       ofType:extension];
+  NSURL* fileUrl = [NSURL fileURLWithPath:filepath];
+  NSData* fileData = [NSData dataWithContentsOfURL:fileUrl];
+  return [self initWithData:fileData
+                     loadCdn:cdn
+      runtimeExtensionGrants:runtimeExtensionGrants
                        error:error];
 }
 
@@ -357,6 +420,35 @@
     customAssetLoader:(LoadAsset)custom
                 error:(NSError**)error
 {
+  return [self import:bytes
+                  byteLength:length
+                     loadCdn:loadCdn
+           customAssetLoader:custom
+      runtimeExtensionGrants:@[]
+                       error:error];
+}
+
+- (BOOL)import:(UInt8*)bytes
+                byteLength:(UInt64)length
+                   loadCdn:(bool)loadCdn
+         customAssetLoader:(LoadAsset)custom
+    runtimeExtensionGrants:(NSArray<NSString*>*)runtimeExtensionGrants
+                     error:(NSError**)error
+{
+  // Fails loudly (RiveRuntimeExtensionsErrorUnavailable) when grants are asked
+  // for in a build without the AnimaScript (WASM) VM.
+  uint32_t grantSet = 0;
+  if (![RiveRuntimeExtensions createGrantSetForNames:runtimeExtensionGrants
+                                          grantSetId:&grantSet
+                                               error:error])
+  {
+    [RiveLogger logFile:nil
+                  error:error != NULL && *error != nil
+                            ? (*error).localizedDescription
+                            : [RiveRuntimeExtensions unavailableMessage]];
+    return false;
+  }
+
   rive::ImportResult result;
   _renderContext = [[RenderContextManager shared] newDefaultContext];
   NSAssert(_renderContext, @"A render context must be available.");
@@ -380,13 +472,26 @@
   fileAssetLoader = rive::make_rcp<rive::FileAssetLoaderAdapter>(
       fallbackLoader, _renderContext);
 
+  rive::FileImportOptions importOptions;
+  importOptions.ffiGrants = grantSet;
   auto file = rive::File::import(
-      rive::Span(bytes, length), factory, &result, fileAssetLoader.get());
+      rive::Span(bytes, length),
+      factory,
+      &result,
+      fileAssetLoader.get(),
+      nullptr,
+      false,
+      importOptions);
   if (result == rive::ImportResult::success)
   {
+    // The file's scripts read the grant set for as long as it lives, so it is
+    // released in dealloc rather than here.
+    [RiveRuntimeExtensions releaseGrantSet:_runtimeExtensionGrantSet];
+    _runtimeExtensionGrantSet = grantSet;
     riveFile = file;
     return true;
   }
+  [RiveRuntimeExtensions releaseGrantSet:grantSet];
 
   switch (result)
   {
@@ -606,6 +711,8 @@
   [_fallbackLoader cancel];
   riveFile = nullptr;
   fileAssetLoader = nullptr;
+  [RiveRuntimeExtensions releaseGrantSet:_runtimeExtensionGrantSet];
+  _runtimeExtensionGrantSet = 0;
 }
 
 @end

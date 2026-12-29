@@ -135,9 +135,10 @@
     };
 
     [queue loadFile:data
-        deferDecoding:NO
-             observer:listener
-            requestID:queue.nextRequestID];
+                 deferDecoding:NO
+        runtimeExtensionGrants:@[]
+                      observer:listener
+                     requestID:queue.nextRequestID];
     // The server runs draws after the commands queued with them, so this
     // one runs once the file-loaded reply has been posted.
     dispatch_semaphore_t replyPosted = dispatch_semaphore_create(0);

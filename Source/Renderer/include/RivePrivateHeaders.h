@@ -261,4 +261,19 @@ NS_ASSUME_NONNULL_BEGIN
                            renderContext:(RenderContext*)renderContext;
 @end
 
+/// Per-file runtime extension grants shared by RiveFile and RiveCommandQueue.
+@interface RiveRuntimeExtensions (Internal)
+/// Creates a grant set for `names` (a `FileImportOptions::ffiGrants` id).
+/// An empty list succeeds with id 0 (grants nothing). Fails with
+/// `RiveRuntimeExtensionsErrorUnavailable` when this build has no AnimaScript
+/// (WASM) VM and `names` is not empty.
++ (BOOL)createGrantSetForNames:(NSArray<NSString*>*)names
+                    grantSetId:(uint32_t*)outGrantSetId
+                         error:(NSError**)error;
+/// Releases a grant set created by createGrantSetForNames:. 0 is a no-op.
++ (void)releaseGrantSet:(uint32_t)grantSetId;
+/// The localized message for `RiveRuntimeExtensionsErrorUnavailable`.
++ (NSString*)unavailableMessage;
+@end
+
 NS_ASSUME_NONNULL_END

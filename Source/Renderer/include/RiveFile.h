@@ -85,6 +85,29 @@ DEPRECATED_MSG_ATTRIBUTE("The legacy API is deprecated. Use File from the "
                         customAssetLoader:(LoadAsset)customAssetLoader
                                     error:(NSError**)error;
 
+/// Loads a file whose scripts may call the named Rive Runtime Extensions
+/// (`@ffi` names such as `"rive.battery"`). Extensions must be registered
+/// with `RiveRuntimeExtensions` first; the grant lasts as long as this
+/// `RiveFile`. Fails with `RiveRuntimeExtensionsErrorUnavailable` when the list
+/// is not empty and this build has no AnimaScript (WASM) VM.
+- (nullable instancetype)initWithData:(NSData*)bytes
+                              loadCdn:(bool)cdn
+               runtimeExtensionGrants:
+                   (NSArray<NSString*>*)runtimeExtensionGrants
+                                error:(NSError**)error;
+- (nullable instancetype)initWithData:(NSData*)bytes
+                              loadCdn:(bool)cdn
+                    customAssetLoader:(LoadAsset)customAssetLoader
+               runtimeExtensionGrants:
+                   (NSArray<NSString*>*)runtimeExtensionGrants
+                                error:(NSError**)error;
+- (nullable instancetype)initWithResource:(NSString*)resourceName
+                            withExtension:(NSString*)extension
+                                  loadCdn:(bool)cdn
+                   runtimeExtensionGrants:
+                       (NSArray<NSString*>*)runtimeExtensionGrants
+                                    error:(NSError**)error;
+
 - (nullable instancetype)initWithResource:(NSString*)resourceName
                                   loadCdn:(bool)cdn
                                     error:(NSError**)error;

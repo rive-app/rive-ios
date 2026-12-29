@@ -546,8 +546,8 @@ class MockCommandQueue: CommandQueueProtocol {
         deleteAudioListenerStub = stub
     }
 
-    func loadFile(_ data: Data, deferDecoding: Bool, observer: any FileListener, requestID: UInt64) -> UInt64 {
-        loadFileCalls.append(LoadFileCall(data: data, deferDecoding: deferDecoding, requestID: requestID))
+    func loadFile(_ data: Data, deferDecoding: Bool, runtimeExtensionGrants: [String], observer: any FileListener, requestID: UInt64) -> UInt64 {
+        loadFileCalls.append(LoadFileCall(data: data, deferDecoding: deferDecoding, runtimeExtensionGrants: runtimeExtensionGrants, requestID: requestID))
         if let stub = loadFileStub {
             return stub(data, observer, requestID)
         }
@@ -1446,6 +1446,7 @@ extension MockCommandQueue {
     struct LoadFileCall {
         let data: Data
         let deferDecoding: Bool
+        let runtimeExtensionGrants: [String]
         let requestID: UInt64
     }
 

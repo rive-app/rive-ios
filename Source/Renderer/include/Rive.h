@@ -36,6 +36,7 @@
 #import <RiveRuntime/RiveDataBindingViewModelInstancePropertyData.h>
 
 #import <RiveRuntime/RiveAudioEngine.h>
+#import <RiveRuntime/RiveRuntimeExtensions.h>
 
 #import <RiveRuntime/RiveConcurrency.h>
 

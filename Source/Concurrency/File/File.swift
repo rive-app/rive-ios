@@ -30,12 +30,24 @@ public final class File: Equatable, Sendable {
         /// instance keeps only the values read before the error. Defaults to `false`.
         public let deferDecoding: Bool
 
+        /// Names of Rive Runtime Extensions (`@ffi` names such as `"rive.battery"`) this file's
+        /// scripts may call. Register each extension with `RiveRuntimeExtensions` before loading;
+        /// the grant lasts as long as the file. Defaults to none.
+        ///
+        /// Loading throws `RiveRuntimeExtensionsError.unavailable` when this list is not empty and
+        /// this RiveRuntime build does not include the AnimaScript (WASM) scripting VM.
+        public let runtimeExtensionGrants: [String]
+
         /// Creates a file configuration.
         ///
-        /// - Parameter deferDecoding: Whether eligible file contents decode on first use
-        ///   instead of while loading. Defaults to `false`.
-        public init(deferDecoding: Bool = false) {
+        /// - Parameters:
+        ///   - deferDecoding: Whether eligible file contents decode on first use
+        ///     instead of while loading. Defaults to `false`.
+        ///   - runtimeExtensionGrants: Names of registered Rive Runtime Extensions the file's scripts
+        ///     may call. Defaults to none.
+        public init(deferDecoding: Bool = false, runtimeExtensionGrants: [String] = []) {
             self.deferDecoding = deferDecoding
+            self.runtimeExtensionGrants = runtimeExtensionGrants
         }
     }
 

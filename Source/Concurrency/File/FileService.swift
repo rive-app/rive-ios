@@ -85,10 +85,22 @@ final class FileService: NSObject, FileListener {
             tag: .file,
             "[File] Loading file (\(data.count) bytes, deferDecoding: \(configuration.deferDecoding))"
         )
+        if !configuration.runtimeExtensionGrants.isEmpty && !RiveRuntimeExtensions.isAvailable {
+            throw RiveRuntimeExtensionsError(
+                .unavailable,
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                        "Cannot grant runtime extensions (\(configuration.runtimeExtensionGrants.joined(separator: ", "))) to a Rive file: "
+                        + "Rive Runtime Extensions require the AnimaScript (WASM) scripting VM, "
+                        + "which this RiveRuntime build does not include."
+                ]
+            )
+        }
         return try await withCancellableRequest(mapError: FileError.invalidFile) { requestID in
             self.dependencies.commandQueue.loadFile(
                 data,
                 deferDecoding: configuration.deferDecoding,
+                runtimeExtensionGrants: configuration.runtimeExtensionGrants,
                 observer: self,
                 requestID: requestID
             )

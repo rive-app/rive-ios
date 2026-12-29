@@ -121,6 +121,8 @@
 		F26698D92E8D74E700E03BBA /* IDPoolTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F26698D82E8D74E700E03BBA /* IDPoolTests.swift */; };
 		F268DE412E25D42300BAB7CF /* RiveBindableArtboard.h in Headers */ = {isa = PBXBuildFile; fileRef = F268DE3F2E25D42300BAB7CF /* RiveBindableArtboard.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		F268DE422E25D42300BAB7CF /* RiveBindableArtboard.mm in Sources */ = {isa = PBXBuildFile; fileRef = F268DE402E25D42300BAB7CF /* RiveBindableArtboard.mm */; };
+		A1F0E5C32F8A3B1000D4E001 /* RiveRuntimeExtensions.h in Headers */ = {isa = PBXBuildFile; fileRef = A1F0E5C12F8A3B1000D4E001 /* RiveRuntimeExtensions.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		A1F0E5C42F8A3B1000D4E001 /* RiveRuntimeExtensions.mm in Sources */ = {isa = PBXBuildFile; fileRef = A1F0E5C22F8A3B1000D4E001 /* RiveRuntimeExtensions.mm */; };
 		F27B61582D35C00E003C0345 /* RiveDataBindingViewModelInstance.h in Headers */ = {isa = PBXBuildFile; fileRef = F27B61562D35C00E003C0345 /* RiveDataBindingViewModelInstance.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		F27B61592D35C00E003C0345 /* RiveDataBindingViewModelInstance.mm in Sources */ = {isa = PBXBuildFile; fileRef = F27B61572D35C00E003C0345 /* RiveDataBindingViewModelInstance.mm */; };
 		F27B615C2D35C75A003C0345 /* RiveDataBindingViewModelInstanceProperty.h in Headers */ = {isa = PBXBuildFile; fileRef = F27B615A2D35C75A003C0345 /* RiveDataBindingViewModelInstanceProperty.h */; settings = {ATTRIBUTES = (Public, ); }; };
@@ -280,6 +282,8 @@
 		F26698D82E8D74E700E03BBA /* IDPoolTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IDPoolTests.swift; sourceTree = "<group>"; };
 		F268DE3F2E25D42300BAB7CF /* RiveBindableArtboard.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RiveBindableArtboard.h; sourceTree = "<group>"; };
 		F268DE402E25D42300BAB7CF /* RiveBindableArtboard.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = RiveBindableArtboard.mm; sourceTree = "<group>"; };
+		A1F0E5C12F8A3B1000D4E001 /* RiveRuntimeExtensions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RiveRuntimeExtensions.h; sourceTree = "<group>"; };
+		A1F0E5C22F8A3B1000D4E001 /* RiveRuntimeExtensions.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = RiveRuntimeExtensions.mm; sourceTree = "<group>"; };
 		F27B61562D35C00E003C0345 /* RiveDataBindingViewModelInstance.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RiveDataBindingViewModelInstance.h; sourceTree = "<group>"; };
 		F27B61572D35C00E003C0345 /* RiveDataBindingViewModelInstance.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = RiveDataBindingViewModelInstance.mm; sourceTree = "<group>"; };
 		F27B615A2D35C75A003C0345 /* RiveDataBindingViewModelInstanceProperty.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RiveDataBindingViewModelInstanceProperty.h; sourceTree = "<group>"; };
@@ -402,6 +406,7 @@
 				043026012AFB9FCD00320F2E /* RiveFactory.h */,
 				F2C003E72C933D2300339E67 /* RiveMetalDrawableView.h */,
 				F268DE3F2E25D42300BAB7CF /* RiveBindableArtboard.h */,
+				A1F0E5C12F8A3B1000D4E001 /* RiveRuntimeExtensions.h */,
 			);
 			path = include;
 			sourceTree = "<group>";
@@ -502,6 +507,7 @@
 				043025FF2AFA915B00320F2E /* RiveFileAsset.mm */,
 				043026032AFBA04100320F2E /* RiveFactory.mm */,
 				F268DE402E25D42300BAB7CF /* RiveBindableArtboard.mm */,
+				A1F0E5C22F8A3B1000D4E001 /* RiveRuntimeExtensions.mm */,
 			);
 			path = Renderer;
 			sourceTree = "<group>";
@@ -687,6 +693,7 @@
 				F2A996502F61C641001AC910 /* RiveAudioEngine.h in Headers */,
 				F27B615C2D35C75A003C0345 /* RiveDataBindingViewModelInstanceProperty.h in Headers */,
 				F268DE412E25D42300BAB7CF /* RiveBindableArtboard.h in Headers */,
+				A1F0E5C32F8A3B1000D4E001 /* RiveRuntimeExtensions.h in Headers */,
 				F2B29EA22D52B5EB00CB30ED /* RiveDataBindingViewModelInstancePropertyData.h in Headers */,
 				F2FD94052CC9492B00C1FC85 /* RiveFont.h in Headers */,
 				04BE5436264D2A7500427B39 /* RivePrivateHeaders.h in Headers */,
@@ -865,6 +872,7 @@
 				F2B29EA32D52B5EB00CB30ED /* RiveDataBindingViewModelInstancePropertyData.m in Sources */,
 				046FB7F5264EAA60000129B1 /* RiveSMIInput.mm in Sources */,
 				F268DE422E25D42300BAB7CF /* RiveBindableArtboard.mm in Sources */,
+				A1F0E5C42F8A3B1000D4E001 /* RiveRuntimeExtensions.mm in Sources */,
 				F2C07B1C2DA9854F00DC8C84 /* WeakContainer.m in Sources */,
 				043026002AFA915B00320F2E /* RiveFileAsset.mm in Sources */,
 				F2FD94042CC9492B00C1FC85 /* RiveFont.m in Sources */,

@@ -2022,6 +2022,9 @@ void _AudioListener::onAudioSourceDeleted(
   rive::rcp<rive::CommandQueue> _commandQueue;
   /** Dictionary mapping file handles to their listeners for proper cleanup */
   NSMutableDictionary<NSNumber*, NSValue*>* _fileListeners;
+  /** Dictionary mapping file handles to the runtime extension grant set
+   * (FileImportOptions::ffiGrants) released when the file is deleted */
+  NSMutableDictionary<NSNumber*, NSNumber*>* _fileGrantSets;
   /** Dictionary mapping artboard handles to their listeners for proper
    * cleanup */
   NSMutableDictionary<NSNumber*, NSValue*>* _artboardListeners;
@@ -2081,6 +2084,7 @@ void _AudioListener::onAudioSourceDeleted(
     _assetDataCopier = copier;
     _commandQueue = rive::make_rcp<rive::CommandQueue>();
     _fileListeners = [[NSMutableDictionary alloc] init];
+    _fileGrantSets = [[NSMutableDictionary alloc] init];
     _artboardListeners = [[NSMutableDictionary alloc] init];
     _stateMachineListeners = [[NSMutableDictionary alloc] init];
     _viewModelInstanceListeners = [[NSMutableDictionary alloc] init];
@@ -2172,6 +2176,13 @@ void _AudioListener::onAudioSourceDeleted(
   }
 
   _commandQueue = nullptr;
+  // The command queue (and every file it loaded) is gone; release any grant
+  // sets of files that were never deleted explicitly.
+  for (NSNumber* grantSet in _fileGrantSets.allValues)
+  {
+    [RiveRuntimeExtensions releaseGrantSet:grantSet.unsignedIntValue];
+  }
+  _fileGrantSets = nil;
   _fileListeners = nil;
   _artboardListeners = nil;
   _stateMachineListeners = nil;
@@ -2241,11 +2252,13 @@ void _AudioListener::onAudioSourceDeleted(
  * @note This method must be called on the MainActor
  */
 - (uint64_t)loadFile:(nonnull NSData*)data
-       deferDecoding:(BOOL)deferDecoding
-            observer:(nonnull id<RiveFileListener>)observer
-           requestID:(uint64_t)requestID
+             deferDecoding:(BOOL)deferDecoding
+    runtimeExtensionGrants:(nonnull NSArray<NSString*>*)runtimeExtensionGrants
+                  observer:(nonnull id<RiveFileListener>)observer
+                 requestID:(uint64_t)requestID
 {
   id<RiveAssetDataCopier> copier = _assetDataCopier;
+  NSArray<NSString*>* grants = [runtimeExtensionGrants copy];
   return [self _executeCommandExpectingReplyWithReturn:^uint64_t {
     std::vector<uint8_t> fileBytes;
     if (NSString* error = copyAssetData(copier, data, fileBytes))
@@ -2254,10 +2267,24 @@ void _AudioListener::onAudioSourceDeleted(
       return 0;
     }
 
+    // Fails loudly in builds without the AnimaScript (WASM) VM.
+    uint32_t grantSet = 0;
+    NSError* grantError = nil;
+    if (![RiveRuntimeExtensions createGrantSetForNames:grants
+                                            grantSetId:&grantSet
+                                                 error:&grantError])
+    {
+      [observer onFileError:0
+                  requestID:requestID
+                    message:grantError.localizedDescription];
+      return 0;
+    }
+
     auto listener = std::make_unique<_FileListener>(observer);
 
     rive::FileImportOptions importOptions;
     importOptions.deferDecoding = deferDecoding;
+    importOptions.ffiGrants = grantSet;
     auto handle = self->_commandQueue->loadFile(
         std::move(fileBytes),
         listener.get(),
@@ -2271,6 +2298,12 @@ void _AudioListener::onAudioSourceDeleted(
     uint64_t fileHandleUInt = reinterpret_cast<uint64_t>(handle);
     self->_fileListeners[@(fileHandleUInt)] = [NSValue
         valueWithPointer:listener.release()];
+    if (grantSet != 0)
+    {
+      // The file's scripts read the grant set for the file's lifetime; it is
+      // released after the file is deleted (deleteFile:requestID:).
+      self->_fileGrantSets[@(fileHandleUInt)] = @(grantSet);
+    }
 
     return fileHandleUInt;
   }];
@@ -2291,6 +2324,17 @@ void _AudioListener::onAudioSourceDeleted(
   [self _executeCommandExpectingReply:^{
     auto handle = reinterpret_cast<rive::FileHandle>(file);
     self->_commandQueue->deleteFile(handle, requestID);
+    NSNumber* grantSet = self->_fileGrantSets[@(file)];
+    if (grantSet != nil)
+    {
+      [self->_fileGrantSets removeObjectForKey:@(file)];
+      // Release on the server once the file is gone (commands run in order),
+      // so its scripts never lose the grant while the file still runs.
+      uint32_t grantSetId = grantSet.unsignedIntValue;
+      self->_commandQueue->runOnce([grantSetId](rive::CommandServer*) {
+        [RiveRuntimeExtensions releaseGrantSet:grantSetId];
+      });
+    }
   }];
 }
 

@@ -80,6 +80,36 @@ class FileTests: XCTestCase {
         XCTAssertTrue(call.deferDecoding)
     }
 
+    func test_configuration_defaultsToNoRuntimeExtensionGrants() {
+        XCTAssertEqual(File.Configuration().runtimeExtensionGrants, [])
+    }
+
+    @MainActor
+    func test_loadFile_withRuntimeExtensionGrants_matchesVMAvailability() async throws {
+        let mockCommandQueue = MockCommandQueue()
+        mockCommandQueue.stubLoadFile { _, listener, requestID in
+            listener.onFileLoaded(42, requestID: requestID)
+            return 42
+        }
+        let fileService = FileService(dependencies: .init(commandQueue: mockCommandQueue))
+        let configuration = File.Configuration(runtimeExtensionGrants: ["rive.battery"])
+
+        if RiveRuntimeExtensions.isAvailable {
+            _ = try await fileService.loadFile(data: Data([0x52, 0x49, 0x56, 0x45]), configuration: configuration)
+            XCTAssertEqual(mockCommandQueue.loadFileCalls.first?.runtimeExtensionGrants, ["rive.battery"])
+        } else {
+            // Builds without the AnimaScript (WASM) VM must refuse grants instead of
+            // loading the file with its scripts silently unable to reach the extension.
+            do {
+                _ = try await fileService.loadFile(data: Data([0x52, 0x49, 0x56, 0x45]), configuration: configuration)
+                XCTFail("Expected RiveRuntimeExtensionsError.unavailable")
+            } catch let error as RiveRuntimeExtensionsError {
+                XCTAssertEqual(error.code, .unavailable)
+            }
+            XCTAssertTrue(mockCommandQueue.loadFileCalls.isEmpty)
+        }
+    }
+
     /// Loads a file through the public initializer against a mock command queue and returns the
     /// single load request it sent, so tests can assert on what reached the queue.
     @MainActor
